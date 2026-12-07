@@ -30,10 +30,12 @@ This tool fixes all three. The agent posts one small card. A tap opens a review 
 | **Draw on the frame** | Freehand, arrow, rectangle and circle, in red, yellow or white, with undo. You draw right on the video. |
 | **Comment** | Each note keeps the exact frame, your text and your drawing. Markers on the timeline take you back to it. |
 | **Tag and mark a stretch** | Tag a note (Cut/pacing, Text, Motion, Sound, Color, B-roll, Other) and, when it is about a stretch, tap **Mark the end**, play or scrub to where it ends and tap **End here**. The stretch shows as a band on the timeline, and **▶ ver trecho** plays just that stretch and stops at its end. |
+| **Note on the whole video** | **＋ Nota geral**, next to the list, adds a note with no point in time: the music, the pace or the color of the whole video. It shows first in the list, as **Vídeo inteiro**. |
+| **Attach files** | **📎 Anexar arquivo** in the note box attaches what the agent should use: a logo, a photo, a song, a clip. Up to 20 files of 1 GB each per note, with upload progress. Before sending you can remove a file; after sending it stays. |
 | **Keyboard on desktop** | Space or K plays, J/L jump 2 s, ←/→ step one frame (Shift: 2 s), Home/End, N or Enter adds a note, M mutes, F toggles fullscreen, Ctrl/⌘+Enter saves it. |
 | **Fullscreen** | The button next to the speed hides the header and the list: only the video, the timeline and **Comment** stay. You can draw and comment in it. Esc, F or the same button leaves. |
 | **Jump anywhere fast** | Scrubbing downloads nothing until your finger stops; then only that point loads. A **Carregando…** sign shows in the middle of the video if a jump or a play takes more than a moment. |
-| **Send in one tap** | **Send** shows a summary and sends by itself after 10 s. **Review** cancels, **Send now** skips the wait. Only new and reopened notes are sent, never the same note twice. |
+| **Send in one tap** | **Send** shows a summary and sends by itself after 10 s. **Review** cancels, **Send now** skips the wait, and tapping a line opens that note to edit. Only new and reopened notes are sent, never the same note twice. |
 | **Follow the versions** | When the agent uploads v2, the card shows it by itself. Each fixed note comes with the agent's answer, and you **Approve** or **Reopen** it with a reason. |
 | **Approve the video** | When nothing is open, **Approve the video** tells the agent and clears the cache. |
 | **Learn from each review** | Each notice asks the agent to save, in its skill or memory, what from the notes applies to its next videos, and what worked when the video is approved. |
@@ -48,6 +50,8 @@ This tool fixes all three. The agent posts one small card. A tap opens a review 
 ![Version 2 with the agent's answers and Approve / Reopen buttons](docs/img/04-v2.png)
 
 ![Fullscreen: only the video, the timeline with the notes and the controls](docs/img/07-tela-cheia.png)
+
+![A note on the whole video with a song attached, and a timed note with a logo attached](docs/img/08-nota-geral-e-anexos.png)
 
 ### What the agent receives
 
@@ -65,6 +69,16 @@ A corrigir: 0  ·  corrigidos esperando o revisor: 3  ·  aprovados: 1
 ```
 
 A tagged note about a stretch reads like `[a3] CORRIGIDO · Som/música · trecho 00:39:12 → 00:44:12 (39.50–44.50 s, quadros 948–1068 da v2)`. With `--json`, each note also has `tipo`, `fim_segundos`, `fim_tempo` and `fim_quadro`.
+
+A note on the whole video and an attached file read like this:
+
+```text
+[a2] ENVIADO · Som/música · VÍDEO INTEIRO (nota geral, sem ponto no tempo; feita na v1)
+  Ana (enviou na v1): A música está alta no vídeo todo e briga com os diálogos. Trocar pela trilha anexa e baixar uns 4 dB.
+  Arquivo anexado para usar (1.0 MB): /…/big-buck-bunny-trailer/anexos/a2/trilha-calma.mp3
+```
+
+With `--json`: `video_inteiro` and `anexos` (the file paths).
 
 <p align="center"><img src="docs/img/05-imagem-do-agente.jpg" width="560" alt="The full-resolution frame with the red arrow and circle, as the agent sees it"><br><sub>The image the agent opens: the full-resolution frame with your drawing.</sub></p>
 
@@ -154,20 +168,21 @@ Set the same values for the server and for the agents that run the `revisao` com
 |---|---|
 | `revisao nova VIDEO --titulo T --agente ID --nome N --rotina ID --onde WHERE` | Creates a review and prints the card |
 | `revisao cartao ID` | Prints the card again |
-| `revisao ler ID [--json]` | Lists the notes sent: time, text, drawing and image |
+| `revisao ler ID [--json]` | Lists the notes sent: time, text, drawing, image and attached files |
 | `revisao versao ID VIDEO [--nota TEXT]` | Uploads the next version (v2, v3…) |
 | `revisao corrigido ID NOTE "what changed" [--tempo SEC]` | Marks a note as fixed |
 | `revisao ajustar ID [--rotina] [--onde] [--titulo] [--nome] [--revisor]` | Changes a review's details |
 | `revisao lista [--agente ID]` | Lists reviews |
 | `revisao servir HOST PORT` | Runs the server |
 
-Each review is a folder, `REVISAO_DADOS/<id>/`, with `revisao.json` (state), `v<n>/` (light copy of each version, audio, cover and cached frames) and `ap/` (the image of each note).
+Each review is a folder, `REVISAO_DADOS/<id>/`, with `revisao.json` (state), `v<n>/` (light copy of each version, audio, cover and cached frames) `ap/` (the image of each note) and `anexos/<note>/` (the files attached to it).
 
 ## Security
 
 - Each review has a random key (24 bytes) in its address. Anyone with the link can open and annotate that review, so keep the link inside OpenBot.
 - The server listens only on `127.0.0.1`. The reverse proxy publishes it.
 - The server never logs the key, and the systemd unit lets it write only to the data folder.
+- Attached files are served with `Content-Security-Policy: sandbox` and `nosniff`; anything that is not an image, audio, video or PDF downloads instead of opening. File names are cleaned, so a name cannot leave the note's folder.
 
 ## Limits
 
@@ -177,6 +192,7 @@ Each review is a folder, `REVISAO_DADOS/<id>/`, with `revisao.json` (state), `v<
 - When OpenBot does not let the card use the browser's fullscreen, the fullscreen button fills the card instead.
 - After a jump, playing takes about 1 s to start, because the picture waits for the sound.
 - One reviewer per review.
+- Attached files are not shrunk or converted: the agent gets them as you sent them.
 
 ## Credits
 

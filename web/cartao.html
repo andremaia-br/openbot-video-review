@@ -115,6 +115,8 @@ textarea{width:100%;min-height:96px;margin-top:12px;padding:12px;border-radius:1
 textarea:focus{outline:2px solid var(--ac);border-color:transparent}
 .sl{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .sl b{font-variant-numeric:tabular-nums;flex:0 0 auto;min-width:64px;color:var(--amb)}
+button.sl{width:100%;text-align:left;align-items:baseline;border-radius:0}button.sl:hover{background:rgba(255,255,255,.03)}button.sl:hover b{text-decoration:underline}
+.sl .vai{margin-left:auto;padding-left:8px;color:var(--mut)}
 .ok{text-align:center;padding:24px 12px}.ok .big{font-size:42px}
 .toast{max-height:0;overflow:hidden;opacity:0;transition:.25s;text-align:center;font-weight:600;color:var(--grn)}
 .toast.show{max-height:40px;opacity:1;padding-top:8px}
@@ -166,6 +168,16 @@ body.cheia #add{grid-row:3;grid-column:2;width:auto;margin:0;min-height:44px;pad
 body.cheia .markbar{grid-row:4}body.cheia .toast{grid-row:5}body.cheia #compS{grid-row:6}body.cheia #sendS{grid-row:7}
 @media (max-width:560px){body.cheia .ctl{grid-column:1/-1}body.cheia #add{grid-column:1/-1;grid-row:4;width:100%;margin-top:8px}}
 @media (max-width:440px){.ctl .ib{width:38px}.ctl .fs{width:34px}}
+/* nota geral (vídeo inteiro) e anexos */
+.lh #addG{margin-left:auto;min-height:32px;padding:0 10px;font-size:13px}
+body.geral #cDraw,body.geral #cRangeRow,body.geral #add,body.geral #ov,body.compondo #addG,body.geral #addG,body.fechada #addG{display:none}
+.thumb.geral img{opacity:.35}.thumb.geral .t{left:50%;top:50%;bottom:auto;transform:translate(-50%,-50%);background:none;font-size:12px;white-space:nowrap}
+.files{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.files:empty{display:none}
+.fchip{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:4px 4px 4px 9px;border-radius:8px;background:var(--panel2);font-size:13px;color:var(--tx);text-decoration:none}
+.fchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fchip small{color:var(--mut);flex:0 0 auto}
+.fchip button{width:24px;height:24px;border-radius:6px;color:var(--mut)}.fchip button:hover{background:var(--line);color:var(--tx)}
+a.fchip{padding-right:9px}a.fchip:hover{background:var(--line)}
+.card .files{margin:2px 0 4px}
 </style>
 </head>
 <body>
@@ -203,7 +215,7 @@ body.cheia .markbar{grid-row:4}body.cheia .toast{grid-row:5}body.cheia #compS{gr
 <div class="scrim" id="compS"><div class="sheet">
   <div class="sbar"><button class="btn" id="cCancel">Cancelar</button><b id="cTc"></b><button class="btn pri" id="cSave">Salvar</button></div>
   <div class="sec">
-    <div class="tools">
+    <div class="tools" id="cDraw">
       <span class="mut" style="font-size:13px">Desenhe no vídeo:</span>
       <span id="dTools" style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap">
         <button class="tk on" data-k="livre" aria-label="Livre">✎</button><button class="tk" data-k="seta" aria-label="Seta">↗</button><button class="tk" data-k="ret" aria-label="Retângulo">▭</button><button class="tk" data-k="elipse" aria-label="Círculo">◯</button>
@@ -214,8 +226,10 @@ body.cheia .markbar{grid-row:4}body.cheia .toast{grid-row:5}body.cheia #compS{gr
       </span>
     </div>
     <div class="cats" id="cCats"></div>
-    <div class="tools"><span class="mut" style="font-size:13px">Trecho:</span><button class="btn" id="cRange"></button><button class="btn" id="cRangeX" aria-label="Tirar o trecho">✕</button></div>
+    <div class="tools" id="cRangeRow"><span class="mut" style="font-size:13px">Trecho:</span><button class="btn" id="cRange"></button><button class="btn" id="cRangeX" aria-label="Tirar o trecho">✕</button></div>
     <textarea id="cTxt" placeholder="O que mudar neste ponto?"></textarea>
+    <div class="tools"><button class="btn" id="cAttach">📎 Anexar arquivo</button><span class="mut" style="font-size:13px">logo, foto, música, vídeo… para usar no vídeo</span><input type="file" id="cFile" multiple hidden></div>
+    <div class="files" id="cFiles"></div>
   </div>
 </div></div>
 
@@ -223,7 +237,7 @@ body.cheia .markbar{grid-row:4}body.cheia .toast{grid-row:5}body.cheia #compS{gr
   </section>
   <section class="list"><div class="lst">
     <div id="alldone"></div>
-    <div class="lh"><h2>Apontamentos</h2><span class="mut" id="cnt"></span></div>
+    <div class="lh"><h2>Apontamentos</h2><span class="mut" id="cnt"></span><button class="btn" id="addG" title="Comentário sobre o vídeo como um todo, sem ponto no tempo">＋ Nota geral</button></div>
     <div id="cards"></div>
   </div></section>
 </main>
@@ -243,11 +257,14 @@ const ELLIPSE = (cx, cy, rx, ry) => Array.from({length: 41}, (_, i) => [cx + rx 
 const fr = t => Math.floor(t * FPS + 1e-6);
 const tc = t => { const f = fr(t), s = Math.floor(f / FPS); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}:${String(f % FPS).padStart(2, '0')}` };
 const seekFrame = f => { v.pause(); v.currentTime = Math.max(0, Math.min((v.duration || 0) - .5 / FPS, (f + .5) / FPS)) };
-const visible = () => S.list.filter(c => c.v <= S.view).sort((a, b) => a.t - b.t);
+const ordem = (a, b) => !!b.geral - !!a.geral || a.t - b.t; // notas gerais primeiro, depois pelo tempo
+const visible = () => S.list.filter(c => c.v <= S.view).sort(ordem);
 const pending = () => S.list.filter(c => c.status === 'rascunho' || c.status === 'reaberto');
 const label = s => ({rascunho: 'não enviado', enviado: 'enviado', corrigido: 'corrigido pelo ' + S.agente, aprovado: 'aprovado', reaberto: 'reaberto'}[s]);
 const CATS = {corte: 'Corte/ritmo', texto: 'Texto/legenda', motion: 'Motion', som: 'Som/música', cor: 'Cor/imagem', broll: 'B-roll', outro: 'Outro'};
-const onde = c => c.t2 != null ? `${tc(c.t)} → ${tc(c.t2)}` : tc(c.t);
+const onde = c => c.geral ? 'Vídeo inteiro' : c.t2 != null ? `${tc(c.t)} → ${tc(c.t2)}` : tc(c.t);
+const kb = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
+const anexoUrl = (c, a) => BASE + 'anexos/' + c.id + '/' + encodeURIComponent(a.nome);
 const esc = s => String(s || '').replace(/[&<>"]/g, m => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[m]));
 function lines(s) { // traço livre, seta, retângulo ou elipse -> polilinhas em coordenadas 0..1
   const p = s.p, k = s.k || 'livre';
@@ -269,7 +286,19 @@ async function api(acao, dados) {
   const r = await fetch(API + acao, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=UTF-8'}, body: JSON.stringify(dados || {})});
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.erro || `O servidor da revisão não respondeu (${r.status}).`);
-  aplicar(j);
+  aplicar(j); return j;
+}
+function subir(id, f, progresso) { // o arquivo vai cru, com barra de progresso (XHR: o fetch não mostra o envio)
+  return new Promise((ok, no) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', API + 'anexo/' + id + '?nome=' + encodeURIComponent(f.name));
+    x.setRequestHeader('Content-Type', 'application/octet-stream');
+    x.upload.onprogress = e => e.lengthComputable && progresso(e.loaded / e.total);
+    x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText) } catch (_) {}
+      if (x.status === 200) { aplicar(j); ok() } else no(new Error(j.erro || `Não consegui enviar ${f.name} (${x.status}).`)) };
+    x.onerror = () => no(new Error(`Não consegui enviar ${f.name}: sem conexão.`));
+    x.send(f);
+  });
 }
 const carregar = () => fetch(API + 'estado', {cache: 'no-store'}).then(r => r.json()).then(aplicar).catch(() => toast('Sem conexão com o servidor da revisão'));
 function aplicar(e) {
@@ -384,7 +413,7 @@ function tick() {
   const here = !v.paused ? null : visible().find(c => c.v === S.view && fr(c.t) === fr(t) && c.strokes.length);
   $('#ov').innerHTML = here ? svgStrokes(here.strokes) : '';
   for (const el of document.querySelectorAll('.card')) { const c = byId(el.dataset.id), f = fr(t);
-    el.classList.toggle('now', !!c && (f === fr(c.t) || (c.t2 != null && t >= c.t && t <= c.t2))) }
+    el.classList.toggle('now', !!c && !c.geral && (f === fr(c.t) || (c.t2 != null && t >= c.t && t <= c.t2))) }
   if (marcando()) { const t0 = +$('#compS').dataset.t, a = Math.min(t0, t), b = Math.max(t0, t);
     $('#mTc').textContent = `${tc(t0)} → ${tc(t)}`; $('#mBand').style.left = (d ? a / d * 100 : 0) + '%'; $('#mBand').style.width = (d ? (b - a) / d * 100 : 0) + '%' }
   if (!v.paused) requestAnimationFrame(tick);
@@ -458,26 +487,29 @@ function render() {
   $('#pill').className = 'pill ' + pl[0]; $('#pill').textContent = pl[1];
   const vn = S.versoes.find(x => x.n === S.view);
   $('#vnota').hidden = !(vn && vn.nota); $('#vnota').innerHTML = vn && vn.nota ? `<b>O que mudou na v${vn.n}:</b> ${esc(vn.nota)}` : '';
-  $('#add').style.display = podeComentar() ? '' : 'none';
+  $('#add').style.display = podeComentar() ? '' : 'none'; $('#addG').hidden = !podeComentar();
   $('#nsend').textContent = n; $('#send').disabled = !n;
   $('#vers').innerHTML = S.versoes.map(x => `<button data-v="${x.n}" class="${x.n === S.view ? 'on' : ''}">v${x.n}</button>`).join('');
   $('#cnt').textContent = L.length ? `${L.length}` : '';
-  $('#marks').innerHTML = d ? L.filter(c => c.t2 != null).map(c => `<span class="band ${c.status}" style="left:${c.t / d * 100}%;width:${(c.t2 - c.t) / d * 100}%"></span>`).join('') + L.map(c => `<button class="mk ${c.status} ${c.id === sel ? 'sel' : ''}" data-id="${c.id}" style="left:${c.t / d * 100}%" aria-label="${tc(c.t)}"><i></i></button>`).join('') : '';
+  const LT = L.filter(c => !c.geral);
+  $('#marks').innerHTML = d ? LT.filter(c => c.t2 != null).map(c => `<span class="band ${c.status}" style="left:${c.t / d * 100}%;width:${(c.t2 - c.t) / d * 100}%"></span>`).join('') + LT.map(c => `<button class="mk ${c.status} ${c.id === sel ? 'sel' : ''}" data-id="${c.id}" style="left:${c.t / d * 100}%" aria-label="${tc(c.t)}"><i></i></button>`).join('') : '';
   const abertos = S.list.filter(c => c.status !== 'aprovado').length;
   $('#alldone').innerHTML = fechada() ? `<div class="done">✓ Vídeo aprovado${S.aprovada_em ? ' em ' + S.aprovada_em.slice(8, 10) + '/' + S.aprovada_em.slice(5, 7) : ''}.</div>`
     : S.versoes.length && ultimaV && !abertos ? `<div class="done ${S.list.length ? '' : 'neutro'}">${S.list.length ? '✓ Todos os apontamentos aprovados.' : 'Se o vídeo já está pronto, sem apontamentos:'}<br><button class="btn grn" id="aprV">Aprovar o vídeo</button></div>` : '';
   $('#cards').innerHTML = L.length ? L.map(c => `
     <article class="card ${c.id === sel ? 'sel' : ''}" data-id="${c.id}">
-      <button class="thumb" data-go="${c.id}"><img src="${BASE}ap/${c.id}.jpg?${c.atualizado}" alt=""></button>
+      ${c.geral ? `<button class="thumb geral" data-go="${c.id}"><img src="${vb(c.v)}capa.jpg" alt=""><span class="t">inteiro</span></button>`
+        : `<button class="thumb" data-go="${c.id}"><img src="${BASE}ap/${c.id}.jpg?${c.atualizado}" alt=""></button>`}
       <div class="body">
         <div class="top"><button class="tchip ${c.status}" data-go="${c.id}">${onde(c)}</button>${c.cat ? `<span class="kd">${CATS[c.cat]}</span>` : ''}${c.t2 != null ? `<button class="vt ${trecho && trecho.id === c.id ? 'on' : ''}" data-play="${c.id}">${trecho && trecho.id === c.id ? '❚❚ parar' : '▶ ver trecho'}</button>` : ''}</div>
-        <p>${esc(c.texto) || '<span class="mut">(só desenho)</span>'}</p>
+        <p>${esc(c.texto) || `<span class="mut">(${c.strokes.length ? 'só desenho' : 'só arquivos'})</span>`}</p>
+        ${(c.anexos || []).length ? `<div class="files">${c.anexos.map(a => `<a class="fchip" href="${anexoUrl(c, a)}" target="_blank" rel="noopener" title="${esc(a.nome)}">📎 <span>${esc(a.nome)}</span><small>${kb(a.tam)}</small></a>`).join('')}</div>` : ''}
         <div class="meta"><span class="who">${esc(c.autor)}${last() > 1 ? ` · v${c.v}` : ''}</span><span class="chip ${c.status}">${label(c.status)}</span><span class="ic">${icons(c)}</span></div>
         ${c.nota ? `<div class="reply"><b>${esc(S.agente)}:</b> ${esc(c.nota)}</div>` : ''}
         ${c.reaberto && c.status !== 'aprovado' && c.status !== 'corrigido' ? `<div class="reply re"><b>Reaberto:</b> ${esc(c.reaberto)}</div>` : ''}
         ${acts(c) ? `<div class="acts">${acts(c)}</div>` : ''}
       </div>
-    </article>`).join('') : `<div class="empty">Nenhum apontamento ainda.<br>Pause no ponto e toque em <b>＋ Comentar</b>.</div>`;
+    </article>`).join('') : `<div class="empty">Nenhum apontamento ainda.<br>Pause no ponto e toque em <b>＋ Comentar</b>,<br>ou use <b>＋ Nota geral</b> para o vídeo inteiro.</div>`;
   tick();
 }
 const PEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
@@ -496,12 +528,13 @@ function acts(c) {
 }
 const byId = id => S.list.find(c => c.id === id);
 const falhou = e => toast(e.message);
-function focusC(id) { const c = byId(id); if (!c) return; sel = id; seekFrame(fr(c.t)); render(); $('#player').scrollIntoView({block: 'nearest', behavior: 'smooth'}) }
+function focusC(id) { const c = byId(id); if (!c) return; sel = id; if (c.geral) return render(); seekFrame(fr(c.t)); render(); $('#player').scrollIntoView({block: 'nearest', behavior: 'smooth'}) }
 document.addEventListener('click', e => {
   const vb_ = e.target.closest('#vers button'); if (vb_) { if (+vb_.dataset.v !== S.view) mostrar(+vb_.dataset.v); return }
   const ap = e.target.closest('#aprV');
   if (ap) { if (!ap.dataset.sure) { ap.dataset.sure = 1; ap.textContent = `Confirmar e avisar o ${S.agente}`; return }
     ap.disabled = true; ap.textContent = 'Aprovando…'; return api('aprovar_video').then(() => toast('Vídeo aprovado'), e => { falhou(e); render() }) }
+  if (e.target.closest('a.fchip')) return;
   const b = e.target.closest('[data-play],[data-go],[data-edit],[data-del],[data-ok],[data-reopen],.mk,.card'); if (!b) return;
   const d = b.dataset;
   if (d.play) return verTrecho(byId(d.play));
@@ -516,30 +549,48 @@ document.addEventListener('click', e => {
 /* ---------- comentar: desenho direto sobre o player ---------- */
 const cv = $('#cv'), cx = cv.getContext('2d');
 let editing = null, strokes = [], color = '#ff4d5e', tool = 'livre', cur = null, reopenMode = false, cImg = '', cV = 0, cCat = null, cT2 = null;
+let novos = [], tirar = []; // arquivos a anexar e anexos (ainda não enviados) a tirar, aplicados no Salvar
+const geral = () => document.body.classList.contains('geral');
 const marcando = () => document.body.classList.contains('marcando');
 function cabec() {
   const t = +$('#compS').dataset.t, re = $('#cTc').dataset.re === '1';
-  $('#cTc').textContent = (re ? 'Reabrir · ' : '') + (cT2 != null ? `${tc(t)} → ${tc(cT2)}` : tc(t));
+  $('#cTc').textContent = (re ? 'Reabrir · ' : '') + (geral() ? 'Vídeo inteiro' : cT2 != null ? `${tc(t)} → ${tc(cT2)}` : tc(t));
   $('#cRange').textContent = cT2 != null ? `até ${tc(cT2)} · mudar` : '⟷ Marcar o fim';
   $('#cRangeX').style.display = cT2 != null ? '' : 'none';
   $('#cCats').innerHTML = Object.entries(CATS).map(([k, n]) => `<button class="cat ${k === cCat ? 'on' : ''}" data-cat="${k}">${n}</button>`).join('');
 }
+function arquivos() {
+  const ex = (editing && editing.anexos || []).filter(a => !tirar.includes(a.nome));
+  $('#cFiles').innerHTML = ex.map(a => `<span class="fchip" title="${esc(a.nome)}">📎 <span>${esc(a.nome)}</span><small>${kb(a.tam)}</small>${a.enviado ? '' : `<button data-tira="${esc(a.nome)}" aria-label="Tirar">✕</button>`}</span>`).join('')
+    + novos.map((f, i) => `<span class="fchip" title="${esc(f.name)}">📎 <span>${esc(f.name)}</span><small>${kb(f.size)}</small><button data-n="${i}" aria-label="Tirar">✕</button></span>`).join('');
+}
+$('#cAttach').onclick = () => $('#cFile').click();
+$('#cFile').onchange = e => {
+  for (const f of e.target.files) if (f.size > 1 << 30) toast(`${f.name} passa de 1 GB`); else novos.push(f);
+  e.target.value = ''; arquivos();
+};
+$('#cFiles').onclick = e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.n != null) novos.splice(+b.dataset.n, 1); else tirar.push(b.dataset.tira); arquivos() };
 function drawAll() { cx.clearRect(0, 0, cv.width, cv.height); riscar(cv, strokes) }
-function openComposer(c = null, reopen = false) {
+function openComposer(c = null, reopen = false, eGeral = false) {
   v.pause(); editing = c; reopenMode = reopen; document.body.classList.remove('marcando');
-  if (c) seekFrame(fr(c.t));
+  eGeral = c ? !!c.geral : eGeral; document.body.classList.toggle('geral', eGeral); novos = []; tirar = []; arquivos();
+  if (c && !eGeral) seekFrame(fr(c.t));
   const t = c ? c.t : (fr(v.currentTime) + .5) / FPS, re = reopen || (c && c.status === 'reaberto');
   cV = c && !reopen ? c.v : S.view;
   cImg = vb(cV) + 'quadro/' + fr(t) + '.jpg'; // quadro exato em alta, do servidor
   strokes = c ? JSON.parse(JSON.stringify(c.strokes)) : [];
   $('#cTxt').value = c ? (re ? (reopen && c.status !== 'reaberto' ? '' : c.reaberto || '') : c.texto) : '';
-  $('#cTxt').placeholder = re ? 'Por que reabrir? O que ainda falta?' : 'O que mudar neste ponto?';
+  $('#cTxt').placeholder = re ? 'Por que reabrir? O que ainda falta?' : eGeral ? 'O que mudar no vídeo como um todo?' : 'O que mudar neste ponto?';
   cCat = c ? c.cat || null : null; cT2 = c ? (c.t2 ?? null) : null;
+  if (eGeral) { $('#cTc').dataset.re = re ? '1' : ''; $('#compS').dataset.t = 0; cabec(); $('#compS').classList.add('open');
+    $('#compS').scrollIntoView({block: 'nearest', behavior: 'smooth'}); return $('#cTxt').focus({preventScroll: true}) }
   $('#cTc').dataset.re = re ? '1' : ''; $('#compS').dataset.t = t; cabec();
   drawAll(); document.body.classList.add('compondo');
   $('#compS').classList.add('open'); $('#player').scrollIntoView({block: 'nearest', behavior: 'smooth'});
 }
 $('#add').onclick = () => openComposer();
+$('#addG').onclick = () => openComposer(null, false, true);
 $('#cCats').onclick = e => { const b = e.target.closest('[data-cat]'); if (b) { cCat = cCat === b.dataset.cat ? null : b.dataset.cat; cabec() } };
 // trecho: o compositor sai da frente, o revisor toca ou arrasta até o fim e toca em "Fim aqui"
 function sairMarcacao() { v.pause(); document.body.classList.remove('marcando'); document.body.classList.add('compondo'); $('#compS').classList.add('open'); seekFrame(fr(+$('#compS').dataset.t)); cabec(); drawAll() }
@@ -563,7 +614,7 @@ cv.addEventListener('pointermove', e => { if (!cur) return; if (cur.k === 'livre
 const endStroke = () => { if (cur && cur.k !== 'livre' && Math.hypot(cur.p[1][0] - cur.p[0][0], cur.p[1][1] - cur.p[0][1]) < .01) { strokes.pop(); drawAll() } cur = null };
 cv.addEventListener('pointerup', endStroke); cv.addEventListener('pointercancel', endStroke);
 document.querySelectorAll('.tk[data-k]').forEach(b => b.onclick = () => { tool = b.dataset.k; document.querySelectorAll('.tk[data-k]').forEach(x => x.classList.toggle('on', x === b)) });
-function closeSheets() { pararEnvio(); document.querySelectorAll('.scrim').forEach(s => s.classList.remove('open')); document.body.classList.remove('compondo', 'marcando'); strokes = []; cur = null; drawAll(); tick() }
+function closeSheets() { pararEnvio(); document.querySelectorAll('.scrim').forEach(s => s.classList.remove('open')); document.body.classList.remove('compondo', 'marcando', 'geral'); novos = []; tirar = []; strokes = []; cur = null; drawAll(); tick() }
 $('#cCancel').onclick = closeSheets;
 async function composto(src, st) { // o quadro em alta com o desenho por cima: é a imagem que o videomaker lê
   const im = new Image(); im.crossOrigin = 'anonymous'; im.src = src; await im.decode();
@@ -572,27 +623,37 @@ async function composto(src, st) { // o quadro em alta com o desenho por cima: �
   return c.toDataURL('image/jpeg', .88);
 }
 $('#cSave').onclick = async () => {
-  const texto = $('#cTxt').value.trim(), b = $('#cSave');
-  if (!texto && !strokes.length) return toast('Escreva ou desenhe algo');
-  const d = {texto, strokes, v: cV, cat: cCat, t2: cT2};
-  if (editing) { d.id = editing.id; if (reopenMode) d.reabrir = true } else d.t = +$('#compS').dataset.t;
+  const texto = $('#cTxt').value.trim(), b = $('#cSave'), ger = geral();
+  const ficam = (editing && editing.anexos || []).filter(a => !tirar.includes(a.nome)).length + novos.length;
+  if (!texto && !strokes.length && !ficam) return toast(ger ? 'Escreva ou anexe algo' : 'Escreva, desenhe ou anexe algo');
+  const d = {texto, strokes, v: cV, cat: cCat, t2: ger ? null : cT2, anexar: novos.length};
+  if (editing) { d.id = editing.id; if (reopenMode) d.reabrir = true } else if (ger) d.geral = true; else d.t = +$('#compS').dataset.t;
   b.disabled = true; b.textContent = 'Salvando…';
   try {
     if (strokes.length) d.img = await composto(cImg, strokes).catch(() => null);
-    await api('salvar', d); closeSheets(); toast('Apontamento salvo');
-  } catch (e) { falhou(e) } finally { b.disabled = false; b.textContent = 'Salvar' }
+    const id = editing ? editing.id : (await api('salvar', d)).id;
+    if (editing) await api('salvar', d);
+    editing = byId(id); reopenMode = false; // se um arquivo falhar, o Salvar de novo não duplica o apontamento
+    for (const nome of tirar.splice(0)) await api('tirar_anexo', {id, nome});
+    while (novos.length) { const f = novos[0], i = d.anexar - novos.length + 1;
+      await subir(id, f, x => { b.textContent = `Enviando ${d.anexar > 1 ? i + '/' + d.anexar + ' · ' : ''}${Math.round(x * 100)}%` });
+      novos.shift(); editing = byId(id); arquivos() }
+    closeSheets(); toast('Apontamento salvo');
+  } catch (e) { falhou(e); arquivos() } finally { b.disabled = false; b.textContent = 'Salvar' }
 };
 /* ---------- enviar ---------- */
 // Enviar abre o resumo e envia sozinho em 10 s; "Enviar agora" não espera; "Revisar" cancela. Depois do envio, volta para a capa.
 let sendT = null;
 const pararEnvio = () => { clearInterval(sendT); sendT = null };
 $('#send').onclick = () => {
-  const L = pending().sort((a, b) => a.t - b.t);
+  const L = pending().sort(ordem);
   v.pause();
   $('#sendBox').innerHTML = `<div class="sbar"><button class="btn" id="sCancel">Revisar</button><b>Enviar ao ${esc(S.agente)}</b><button class="btn pri" id="go">Enviar agora</button></div>
     <p class="mut" id="sCont" style="text-align:center;margin:10px 0 0"></p>
-    <div class="sec">${L.map(c => `<div class="sl"><b>${onde(c)}</b><span>${c.cat ? `<span class="mut">${CATS[c.cat]}:</span> ` : ''}${esc(c.status === 'reaberto' ? 'Reaberto: ' + (c.reaberto || '') : c.texto) || '(só desenho)'}${c.strokes.length ? ' ✏️' : ''}</span></div>`).join('')}</div>`;
+    <div class="sec">${L.map(c => `<button class="sl" data-abre="${c.id}" title="Abrir este apontamento"><b>${onde(c)}</b><span>${c.cat ? `<span class="mut">${CATS[c.cat]}:</span> ` : ''}${esc(c.status === 'reaberto' ? 'Reaberto: ' + (c.reaberto || '') : c.texto) || (c.strokes.length ? '(só desenho)' : '(só arquivos)')}${c.strokes.length ? ' ✏️' : ''}${(c.anexos || []).length ? ` 📎${c.anexos.length}` : ''}</span><span class="vai">›</span></button>`).join('')}</div>`;
   $('#sCancel').onclick = closeSheets;
+  $('#sendBox .sec').onclick = e => { const b = e.target.closest('[data-abre]'); if (!b) return; // abre o apontamento e cancela o envio automático
+    const c = byId(b.dataset.abre); closeSheets(); sel = c.id; render(); openComposer(c) };
   $('#sendS').classList.add('open'); $('#sendS').scrollIntoView({block: 'nearest', behavior: 'smooth'});
   const enviar = async () => {
     pararEnvio();

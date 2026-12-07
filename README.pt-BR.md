@@ -30,10 +30,12 @@ Esta ferramenta resolve os três. O agente posta um cartão pequeno. Um toque ab
 | **Desenhar no quadro** | Traço livre, seta, retângulo e círculo, em vermelho, amarelo ou branco, com desfazer. O desenho é feito direto sobre o vídeo. |
 | **Comentar** | Cada apontamento guarda o quadro exato, o texto e o desenho. As marcas na linha do tempo levam de volta a ele. |
 | **Tipo e trecho** | Marque o assunto (Corte/ritmo, Texto/legenda, Motion, Som/música, Cor/imagem, B-roll, Outro) e, quando for um trecho, toque em **Marcar o fim**, toque ou arraste até onde ele acaba e toque em **Fim aqui**. O trecho vira uma faixa na linha do tempo, e **▶ ver trecho** toca só aquele trecho e para no fim. |
+| **Nota sobre o vídeo inteiro** | **＋ Nota geral**, ao lado da lista, cria um apontamento sem ponto no tempo: a música, o ritmo ou a cor do vídeo todo. Ele aparece primeiro na lista, como **Vídeo inteiro**. |
+| **Anexar arquivos** | **📎 Anexar arquivo**, na caixa do comentário, manda o que o agente deve usar: um logo, uma foto, uma música, um trecho de vídeo. Até 20 arquivos de 1 GB por apontamento, com o progresso do envio. Antes de enviar dá para tirar um arquivo; depois de enviado, ele fica. |
 | **Teclado no computador** | Espaço ou K toca, J/L pulam 2 s, ←/→ andam um quadro (Shift: 2 s), Home/End, N ou Enter comenta, M tira o som, F liga a tela cheia, Ctrl/⌘+Enter salva. |
 | **Tela cheia** | O botão ao lado da velocidade esconde o cabeçalho e a lista: ficam só o vídeo, a linha do tempo e o **Comentar**. Dá para desenhar e comentar nela. Esc, F ou o mesmo botão saem. |
 | **Pular para qualquer ponto** | Ao arrastar a linha do tempo, nada é baixado até o dedo parar; aí carrega só aquele ponto. Um aviso **Carregando…** aparece no meio do vídeo se o pulo ou o play demorar mais que um instante. |
-| **Enviar com um toque** | O **Enviar** mostra um resumo e envia sozinho em 10 s. **Revisar** cancela, e **Enviar agora** não espera. Só vão os apontamentos novos e os reabertos, nunca o mesmo duas vezes. |
+| **Enviar com um toque** | O **Enviar** mostra um resumo e envia sozinho em 10 s. **Revisar** cancela, **Enviar agora** não espera, e tocar numa linha abre aquele apontamento para editar. Só vão os apontamentos novos e os reabertos, nunca o mesmo duas vezes. |
 | **Acompanhar as versões** | Quando o agente manda a v2, ela aparece sozinha no cartão. Cada item corrigido vem com a resposta do agente, e você **aprova** ou **reabre** com o motivo. |
 | **Aprovar o vídeo** | Quando não sobra nada em aberto, **Aprovar o vídeo** avisa o agente e limpa o cache. |
 | **Aprender com cada revisão** | Cada aviso pede ao agente que guarde na skill ou na memória o que dos apontamentos vale para os próximos vídeos e, na aprovação, o que funcionou. |
@@ -48,6 +50,8 @@ Esta ferramenta resolve os três. O agente posta um cartão pequeno. Um toque ab
 ![A versão 2 com as respostas do agente e os botões Aprovar e Reabrir](docs/img/04-v2.png)
 
 ![Tela cheia: só o vídeo, a linha do tempo com os apontamentos e os controles](docs/img/07-tela-cheia.png)
+
+![Uma nota sobre o vídeo inteiro com uma música anexada, e um apontamento com tempo e um logo anexado](docs/img/08-nota-geral-e-anexos.png)
 
 ### O que o agente recebe
 
@@ -65,6 +69,16 @@ A corrigir: 0  ·  corrigidos esperando o revisor: 3  ·  aprovados: 1
 ```
 
 Um apontamento com tipo e trecho aparece assim: `[a3] CORRIGIDO · Som/música · trecho 00:39:12 → 00:44:12 (39.50–44.50 s, quadros 948–1068 da v2)`. No `--json`, cada apontamento traz também `tipo`, `fim_segundos`, `fim_tempo` e `fim_quadro`.
+
+Uma nota sobre o vídeo inteiro, com um arquivo anexado, aparece assim:
+
+```text
+[a2] ENVIADO · Som/música · VÍDEO INTEIRO (nota geral, sem ponto no tempo; feita na v1)
+  Ana (enviou na v1): A música está alta no vídeo todo e briga com os diálogos. Trocar pela trilha anexa e baixar uns 4 dB.
+  Arquivo anexado para usar (1.0 MB): /…/big-buck-bunny-trailer/anexos/a2/trilha-calma.mp3
+```
+
+No `--json`: `video_inteiro` e `anexos` (os caminhos dos arquivos).
 
 <p align="center"><img src="docs/img/05-imagem-do-agente.jpg" width="560" alt="O quadro em alta resolução com a seta e o círculo vermelhos, como o agente vê"><br><sub>A imagem que o agente abre: o quadro em alta resolução com o seu desenho.</sub></p>
 
@@ -154,20 +168,21 @@ Use os mesmos valores no servidor e nos agentes que rodam o comando `revisao`.
 |---|---|
 | `revisao nova VIDEO --titulo T --agente ID --nome N --rotina ID --onde ONDE` | Cria a revisão e imprime o cartão |
 | `revisao cartao ID` | Imprime o cartão de novo |
-| `revisao ler ID [--json]` | Lista os apontamentos enviados: tempo, texto, desenho e imagem |
+| `revisao ler ID [--json]` | Lista os apontamentos enviados: tempo, texto, desenho, imagem e arquivos anexados |
 | `revisao versao ID VIDEO [--nota TEXTO]` | Manda a próxima versão (v2, v3…) |
 | `revisao corrigido ID AP "o que mudou" [--tempo SEG]` | Marca um apontamento como corrigido |
 | `revisao ajustar ID [--rotina] [--onde] [--titulo] [--nome] [--revisor]` | Muda os dados da revisão |
 | `revisao lista [--agente ID]` | Lista as revisões |
 | `revisao servir HOST PORTA` | Roda o servidor |
 
-Cada revisão é uma pasta, `REVISAO_DADOS/<id>/`, com `revisao.json` (o estado), `v<n>/` (a cópia leve de cada versão, o áudio, a capa e os quadros em cache) e `ap/` (a imagem de cada apontamento).
+Cada revisão é uma pasta, `REVISAO_DADOS/<id>/`, com `revisao.json` (o estado), `v<n>/` (a cópia leve de cada versão, o áudio, a capa e os quadros em cache) `ap/` (a imagem de cada apontamento) e `anexos/<apontamento>/` (os arquivos anexados a ele).
 
 ## Segurança
 
 - Cada revisão tem uma chave aleatória (24 bytes) no endereço. Quem tem o link pode abrir e anotar aquela revisão, então não mande o link para fora do OpenBot.
 - O servidor só escuta em `127.0.0.1`. Quem o publica é o proxy reverso.
 - A chave nunca vai para os registros do servidor, e a unidade do systemd só deixa gravar na pasta de dados.
+- Os anexos saem com `Content-Security-Policy: sandbox` e `nosniff`; o que não é imagem, áudio, vídeo ou PDF é baixado em vez de aberto. O nome do arquivo é limpo, então não sai da pasta do apontamento.
 
 ## Limites
 
@@ -177,6 +192,7 @@ Cada revisão é uma pasta, `REVISAO_DADOS/<id>/`, com `revisao.json` (o estado)
 - Quando o OpenBot não deixa o cartão usar a tela cheia do navegador, o botão de tela cheia ocupa o cartão inteiro.
 - Depois de um pulo, o play leva cerca de 1 s para começar, porque a imagem espera o som.
 - Um revisor por revisão.
+- Os anexos não são reduzidos nem convertidos: o agente recebe o arquivo como foi enviado.
 
 ## Créditos
 

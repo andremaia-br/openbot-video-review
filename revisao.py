@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Revisão de vídeo no OpenBot: o servidor do cartão do chat e o comando `revisao` dos videomakers.
 
-Cada revisão é uma pasta em DADOS/<id>/ com revisao.json (estado), v<n>/ (versões do vídeo) e ap/ (imagem de cada apontamento).
+Cada revisão é uma pasta em DADOS/<id>/ com revisao.json (estado), v<n>/ (versões do vídeo), ap/ (imagem de cada apontamento)
+e anexos/<apontamento>/ (arquivos que o revisor mandou para usar no vídeo).
 O cartão só funciona com a chave da revisão no caminho: https://.../revisao/<chave>/...
 """
-import argparse, base64, contextlib, fcntl, json, os, re, secrets, shutil, subprocess, sys, tempfile, threading, time, unicodedata
-import urllib.error, urllib.request
+import argparse, base64, contextlib, fcntl, json, mimetypes, os, re, secrets, shutil, subprocess, sys, tempfile, threading, time, unicodedata
+import urllib.error, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 DADOS = os.environ.get('REVISAO_DADOS', os.path.expanduser('~/revisao-dados'))
@@ -18,6 +19,7 @@ CATEGORIAS = {'corte': 'Corte/ritmo', 'texto': 'Texto/legenda', 'motion': 'Motio
 TIPOS = {'.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.m4a': 'audio/mp4'}
 ID = re.compile(r'[a-z0-9][a-z0-9-]{0,60}')
 CHAVE = re.compile(r'[A-Za-z0-9_-]{20,64}')
+ANEXO_MAX, ANEXOS_MAX = 1 << 30, 20  # por arquivo, por apontamento
 
 
 class Erro(Exception):
@@ -310,12 +312,15 @@ def imagem(r, c, dado):
 def a_salvar(r, d):
     aberta(r)
     texto, strokes = str(d.get('texto') or '').strip()[:4000], tracos(d.get('strokes', []))
-    if not texto and not strokes:
-        raise Erro('Escreva ou desenhe algo.')
+    c = achar(r, d['id']) if d.get('id') else None
+    geral = c.get('geral', False) if c else bool(d.get('geral'))
+    if geral:
+        strokes = []
+    if not texto and not strokes and not d.get('anexar') and not (c and c.get('anexos')):
+        raise Erro('Escreva, desenhe ou anexe algo.')
     v = int(d.get('v') or ultima(r))
     meta(r, v)
-    if d.get('id'):
-        c = achar(r, d['id'])
+    if c:
         if d.get('reabrir') or c['status'] == 'reaberto':
             if c['status'] not in ('corrigido', 'aprovado', 'reaberto'):
                 raise Erro('Só dá para reabrir o que foi corrigido ou aprovado.')
@@ -324,19 +329,21 @@ def a_salvar(r, d):
             c.update(texto=texto, strokes=strokes)
         else:
             raise Erro('Este apontamento já foi enviado.')
-        c.update(cat=categoria(d.get('cat')), t2=fim(d.get('t2'), c['t'], meta(r, c['v'])))
+        c.update(cat=categoria(d.get('cat')), t2=None if geral else fim(d.get('t2'), c['t'], meta(r, c['v'])))
     else:
         m = meta(r, v)
-        t = float(d.get('t', 0))
+        t = 0.0 if geral else float(d.get('t', 0))
         if not 0 <= t <= m['frames'] / m['fps']:
             raise Erro('Tempo fora do vídeo.')
-        cat, t2 = categoria(d.get('cat')), fim(d.get('t2'), t, m)
+        cat, t2 = categoria(d.get('cat')), None if geral else fim(d.get('t2'), t, m)
         r['seq'] += 1
         c = {'id': f"a{r['seq']}", 'v': v, 't': round(t, 4), 't2': t2, 'cat': cat, 'texto': texto, 'autor': r['revisor'], 'strokes': strokes,
-             'status': 'rascunho', 'nota': None, 'reaberto': None, 'criado': agora(), 'historico': []}
+             'status': 'rascunho', 'nota': None, 'reaberto': None, 'criado': agora(), 'historico': [], 'geral': geral, 'anexos': []}
         r['apontamentos'].append(c)
     c['atualizado'] = int(time.time() * 1000)
-    imagem(r, c, d.get('img'))
+    if not geral:
+        imagem(r, c, d.get('img'))
+    return c['id']
 
 
 def a_apagar(r, d):
@@ -347,6 +354,71 @@ def a_apagar(r, d):
     r['apontamentos'].remove(c)
     with contextlib.suppress(FileNotFoundError):
         os.remove(pasta(r['id'], 'ap', f"{c['id']}.jpg"))
+    shutil.rmtree(pasta(r['id'], 'anexos', c['id']), ignore_errors=True)
+
+
+def editavel(r, aid):
+    aberta(r)
+    c = achar(r, aid)
+    if c['status'] not in ABERTOS:
+        raise Erro('Este apontamento já foi enviado.')
+    return c
+
+
+def nome_anexo(nome):
+    nome = re.sub(r'[\x00-\x1f/\\:*?"<>|]+', '_', os.path.basename(str(nome or '').replace('\\', '/'))).strip(' .') or 'arquivo'
+    base, ext = os.path.splitext(nome)
+    return base[:100] + ext[:12]
+
+
+def anexar(rid, aid, nome, rfile, n):
+    """Grava o corpo do pedido em anexos/<aid>/<nome> (fora da trava: um vídeo grande não segura o cartão)."""
+    if not re.fullmatch(r'a\d+', aid) or not 0 < n <= ANEXO_MAX:
+        raise Erro(f'O arquivo precisa ter até {ANEXO_MAX >> 20} MB.')
+    with trava(rid):
+        if len(editavel(ler_rev(rid), aid).get('anexos', [])) >= ANEXOS_MAX:
+            raise Erro(f'Até {ANEXOS_MAX} arquivos por apontamento.')
+    d = pasta(rid, 'anexos', aid)
+    os.makedirs(d, exist_ok=True)
+    tmp = os.path.join(d, f'.envio-{secrets.token_hex(6)}')
+    try:
+        with open(tmp, 'wb') as f:
+            while n > 0:
+                b = rfile.read(min(1 << 20, n))
+                if not b:
+                    raise Erro('O envio do arquivo foi interrompido.')
+                f.write(b)
+                n -= len(b)
+        os.chmod(tmp, 0o644)
+
+        def fn(r):
+            c = editavel(r, aid)
+            L = c.setdefault('anexos', [])
+            usados, nm = {a['nome'] for a in L}, nome_anexo(nome)
+            base, ext, k = *os.path.splitext(nm), 1
+            while nm in usados:
+                k += 1
+                nm = f'{base} ({k}){ext}'
+            os.replace(tmp, os.path.join(d, nm))
+            L.append({'nome': nm, 'tam': os.path.getsize(os.path.join(d, nm)), 'enviado': False})
+            c['atualizado'] = int(time.time() * 1000)
+        return mudar(rid, fn)
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(tmp)
+
+
+def a_tirar_anexo(r, d):
+    c = editavel(r, d.get('id'))
+    a = next((a for a in c.get('anexos', []) if a['nome'] == d.get('nome')), None)
+    if not a:
+        raise Erro('Este arquivo não está no apontamento.')
+    if a['enviado']:
+        raise Erro('Este arquivo já foi enviado.')
+    c['anexos'].remove(a)
+    c['atualizado'] = int(time.time() * 1000)
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(pasta(r['id'], 'anexos', c['id'], a['nome']))
 
 
 def a_enviar(r, d):
@@ -355,14 +427,19 @@ def a_enviar(r, d):
     if not L:
         raise Erro('Não há apontamentos para enviar.')
     re_ = sum(c['status'] == 'reaberto' for c in L)
+    ger = sum(bool(c.get('geral')) for c in L)
+    nax = sum(not a['enviado'] for c in L for a in c.get('anexos', []))
     cats = {}
     for c in L:
         if c.get('cat'):
             cats[CATEGORIAS[c['cat']]] = cats.get(CATEGORIAS[c['cat']], 0) + 1
     acordar(r, f"Revisão de vídeo \"{r['titulo']}\" (id {r['id']}): {r['revisor']} enviou {len(L)} apontamento(s) "
                f"sobre a v{ultima(r)}" + (f", {re_} reaberto(s)" if re_ else '') +
-               (' (' + ', '.join(f'{n} {k}' for k, n in cats.items()) + ')' if cats else '') + '.' + rodape(r))
+               (' (' + ', '.join(f'{n} {k}' for k, n in cats.items()) + ')' if cats else '') +
+               (f", {ger} sobre o vídeo inteiro" if ger else '') + (f", com {nax} arquivo(s) anexado(s) para usar" if nax else '') + '.' + rodape(r))
     for c in L:
+        for a in c.get('anexos', []):
+            a['enviado'] = True
         c['historico'].append({'em': agora(), 'quem': r['revisor'], 'acao': 'reabriu' if c['status'] == 'reaberto' else 'enviou', 'v': c['v'],
                                'texto': c['reaberto'] if c['status'] == 'reaberto' else c['texto']})
         c['status'] = 'enviado'
@@ -397,11 +474,12 @@ def limpar_cache(r):
             os.makedirs(p, exist_ok=True)
 
 
-ACOES = {'salvar': a_salvar, 'apagar': a_apagar, 'enviar': a_enviar, 'aprovar': a_aprovar, 'aprovar_video': a_aprovar_video}
+ACOES = {'salvar': a_salvar, 'apagar': a_apagar, 'enviar': a_enviar, 'aprovar': a_aprovar, 'aprovar_video': a_aprovar_video,
+         'tirar_anexo': a_tirar_anexo}
 
 
 def estado(r):
-    campos = ('id', 'v', 't', 't2', 'cat', 'texto', 'autor', 'strokes', 'status', 'nota', 'reaberto', 'atualizado')
+    campos = ('id', 'v', 't', 't2', 'cat', 'texto', 'autor', 'strokes', 'status', 'nota', 'reaberto', 'atualizado', 'geral', 'anexos')
     return {'titulo': r['titulo'], 'agente': r['agente_nome'], 'revisor': r['revisor'], 'status': r['status'],
             'aprovada_em': r.get('aprovada_em'), 'versoes': [{'n': v['n'], 'meta': v['meta'], 'nota': v.get('nota')} for v in r['versoes']],
             'apontamentos': [{k: c.get(k) for k in campos} for c in r['apontamentos']]}
@@ -431,7 +509,7 @@ class H(BaseHTTPRequestHandler):
     def json(self, code, obj):
         self.corpo(code, json.dumps(obj, ensure_ascii=False).encode())
 
-    def arquivo(self, path, cache):
+    def arquivo(self, path, cache, tipo=None, extra=()):
         if not os.path.isfile(path):
             return self.corpo(404, b'')
         with open(path, 'rb') as f:
@@ -449,7 +527,9 @@ class H(BaseHTTPRequestHandler):
                     return self.end_headers()
                 code = 206
             self.send_response(code)
-            self.send_header('Content-Type', TIPOS.get(os.path.splitext(path)[1], 'application/octet-stream'))
+            self.send_header('Content-Type', tipo or TIPOS.get(os.path.splitext(path)[1], 'application/octet-stream'))
+            for k, val in extra:
+                self.send_header(k, val)
             self.send_header('Content-Length', str(end - start + 1))
             self.send_header('Accept-Ranges', 'bytes')
             self.send_header('Cache-Control', cache)
@@ -497,6 +577,16 @@ class H(BaseHTTPRequestHandler):
         m = re.fullmatch(r'ap/(a\d+)\.jpg', p)
         if m:
             return self.arquivo(pasta(rid, 'ap', p[3:]), 'max-age=31536000, immutable')  # o cartão muda a URL a cada edição
+        m = re.fullmatch(r'anexos/(a\d+)/([^/]+)', p)
+        if m:
+            aid, nome = m.group(1), urllib.parse.unquote(m.group(2))
+            c = next((c for c in r['apontamentos'] if c['id'] == aid), None)
+            if c and any(a['nome'] == nome for a in c.get('anexos', [])):
+                tipo = mimetypes.guess_type(nome)[0] or 'application/octet-stream'
+                ver = tipo.startswith(('image/', 'video/', 'audio/')) and tipo != 'image/svg+xml' or tipo == 'application/pdf'
+                disp = ('inline' if ver else 'attachment') + "; filename*=UTF-8''" + urllib.parse.quote(nome)
+                return self.arquivo(pasta(rid, 'anexos', aid, nome), 'no-cache', tipo, (
+                    ('Content-Disposition', disp), ('X-Content-Type-Options', 'nosniff'), ('Content-Security-Policy', 'sandbox')))
         self.corpo(404, b'')
 
     do_HEAD = do_GET
@@ -512,8 +602,16 @@ class H(BaseHTTPRequestHandler):
         rid, p = self.rota()
         if not rid:
             return
-        acao = ACOES.get(p[4:]) if p.startswith('api/') else None
         n = int(self.headers.get('Content-Length') or 0)
+        m = re.fullmatch(r'api/anexo/(a\d+)', p)
+        if m:
+            q = urllib.parse.parse_qs(self.path.partition('?')[2])
+            try:
+                return self.json(200, estado(anexar(rid, m.group(1), q.get('nome', [''])[0], self.rfile, n)))
+            except Erro as e:
+                self.close_connection = True
+                return self.json(409, {'erro': str(e)})
+        acao = ACOES.get(p[4:]) if p.startswith('api/') else None
         if not acao or n > 10 << 20:
             self.close_connection = True
             return self.json(404 if not acao else 413, {'erro': 'pedido inválido'})
@@ -521,7 +619,11 @@ class H(BaseHTTPRequestHandler):
             d = json.loads(self.rfile.read(n) or b'{}')
             if not isinstance(d, dict):
                 raise ValueError
-            self.json(200, estado(mudar(rid, lambda r: acao(r, d))))
+            res = {}
+            out = estado(mudar(rid, lambda r: res.update(id=acao(r, d))))
+            if isinstance(res.get('id'), str):
+                out['id'] = res['id']
+            self.json(200, out)
         except Erro as e:
             self.json(409, {'erro': str(e)})
         except (ValueError, TypeError, KeyError, StopIteration):
@@ -563,16 +665,18 @@ def desenho(s):
 
 def cmd_ler(a):
     r = revisao(a.id)
-    L = sorted((c for c in r['apontamentos'] if c['status'] != 'rascunho'), key=lambda c: c['t'])
+    L = sorted((c for c in r['apontamentos'] if c['status'] != 'rascunho'), key=lambda c: (not c.get('geral'), c['t']))
     if a.json:
         out = {k: r[k] for k in ('id', 'titulo', 'status', 'revisor', 'onde')}
         out['versao_atual'] = ultima(r)
         out['apontamentos'] = [{**{k: c[k] for k in ('id', 'v', 'texto', 'autor', 'status', 'nota', 'reaberto', 'strokes', 'historico')},
+                                'video_inteiro': bool(c.get('geral')),
+                                'anexos': [pasta(r['id'], 'anexos', c['id'], a['nome']) for a in c.get('anexos', [])],
                                 'tipo': CATEGORIAS.get(c.get('cat')), 'segundos': c['t'], 'tempo': tc(c['t'], meta(r, c['v'])['fps']),
                                 'quadro': quadro_de(r, c),
                                 **({'fim_segundos': c['t2'], 'fim_tempo': tc(c['t2'], meta(r, c['v'])['fps']), 'fim_quadro': quadro_fim(r, c)}
                                    if c.get('t2') is not None else {}),
-                                'imagem': pasta(r['id'], 'ap', f"{c['id']}.jpg")} for c in L]
+                                **({} if c.get('geral') else {'imagem': pasta(r['id'], 'ap', f"{c['id']}.jpg")})} for c in L]
         return print(json.dumps(out, ensure_ascii=False, indent=1))
     print(f"Revisão {r['id']}: \"{r['titulo']}\". Revisor: {r['revisor']}. Versão atual: v{ultima(r)}. "
           f"Situação: {'APROVADA' if r['status'] == 'aprovada' else 'aberta'}.")
@@ -585,7 +689,9 @@ def cmd_ler(a):
     for c in L:
         m = meta(r, c['v'])
         tipo = f" · {CATEGORIAS[c['cat']]}" if c.get('cat') else ''
-        if c.get('t2') is not None:
+        if c.get('geral'):
+            print(f"\n[{c['id']}] {c['status'].upper()}{tipo} · VÍDEO INTEIRO (nota geral, sem ponto no tempo; feita na v{c['v']})")
+        elif c.get('t2') is not None:
             print(f"\n[{c['id']}] {c['status'].upper()}{tipo} · trecho {tc(c['t'], m['fps'])} → {tc(c['t2'], m['fps'])} "
                   f"({c['t']:.2f}–{c['t2']:.2f} s, quadros {quadro_de(r, c)}–{quadro_fim(r, c)} da v{c['v']})")
         else:
@@ -599,7 +705,11 @@ def cmd_ler(a):
                 print(f"  {h['quem']} aprovou.")
         for s in c['strokes']:
             print(f'  Desenho: {desenho(s)}')
-        print(f"  Imagem do quadro{' inicial' if c.get('t2') is not None else ''}{' com o desenho' if c.get('img_desenho') else ''}: {pasta(r['id'], 'ap', c['id'] + '.jpg')}")
+        for a in c.get('anexos', []):
+            tam = f"{a['tam'] / 1e6:.1f} MB" if a['tam'] >= 1e5 else f"{max(1, round(a['tam'] / 1e3))} KB"
+            print(f"  Arquivo anexado para usar ({tam}): {pasta(r['id'], 'anexos', c['id'], a['nome'])}")
+        if not c.get('geral'):
+            print(f"  Imagem do quadro{' inicial' if c.get('t2') is not None else ''}{' com o desenho' if c.get('img_desenho') else ''}: {pasta(r['id'], 'ap', c['id'] + '.jpg')}")
     print(rodape(r))
 
 
@@ -652,7 +762,7 @@ def cmd_corrigido(a):
         if c['status'] != 'enviado':
             raise Erro(f"{a.ap} está {c['status']}; só dá para marcar como corrigido o que foi enviado.")
         n = ultima(r)
-        t = c['t'] if a.tempo is None else a.tempo
+        t = c['t'] if a.tempo is None or c.get('geral') else a.tempo
         m = meta(r, n)
         if not 0 <= t <= m['frames'] / m['fps']:
             raise Erro('--tempo fora da duração da versão atual.')

@@ -29,9 +29,12 @@ This tool fixes all three. The agent posts one small card. A tap opens a review 
 | **Review frame by frame** | Play, pause, step one frame (`‹ 1q`, `1q ›`), jump 2 s, change speed. The timecode is `minutes:seconds:frame`. |
 | **Draw on the frame** | Freehand, arrow, rectangle and circle, in red, yellow or white, with undo. You draw right on the video. |
 | **Comment** | Each note keeps the exact frame, your text and your drawing. Markers on the timeline take you back to it. |
+| **Tag and mark a stretch** | Tag a note (Cut/pacing, Text, Motion, Sound, Color, B-roll, Other) and, when it is about a stretch, tap **Mark the end**, play or scrub to where it ends and tap **End here**. The stretch shows as a band on the timeline. |
+| **Keyboard on desktop** | Space or K plays, J/L jump 2 s, ←/→ step one frame (Shift: 2 s), Home/End, N or Enter adds a note, M mutes, Ctrl/⌘+Enter saves it. |
 | **Send in one tap** | **Send** shows a summary and sends by itself after 10 s. **Review** cancels, **Send now** skips the wait. Only new and reopened notes are sent, never the same note twice. |
 | **Follow the versions** | When the agent uploads v2, the card shows it by itself. Each fixed note comes with the agent's answer, and you **Approve** or **Reopen** it with a reason. |
 | **Approve the video** | When nothing is open, **Approve the video** tells the agent and clears the cache. |
+| **Learn from each review** | Each notice asks the agent to save, in its skill or memory, what from the notes applies to its next videos, and what worked when the video is approved. |
 
 <table><tr>
 <td width="62%"><img src="docs/img/02-desenhar.png" alt="Drawing an arrow and a circle on the paused frame, with the comment box below"><br><sub>Draw and comment on the paused frame.</sub></td>
@@ -55,6 +58,8 @@ A corrigir: 3  ·  corrigidos esperando o revisor: 0  ·  aprovados: 0
   Desenho: círculo vermelho x 59–71%, y 68–88%
   Imagem do quadro com o desenho: /…/big-buck-bunny-trailer/ap/a1.jpg
 ```
+
+A tagged note about a stretch reads like `[a2] ENVIADO · Som/música · trecho 00:12:03 → 00:15:10 (12.12–15.40 s, quadros 303–385 da v1)`. With `--json`, each note also has `tipo`, `fim_segundos`, `fim_tempo` and `fim_quadro`.
 
 <p align="center"><img src="docs/img/05-imagem-do-agente.jpg" width="560" alt="The full-resolution frame with the red arrow and circle, as the agent sees it"><br><sub>The image the agent opens: the full-resolution frame with your drawing.</sub></p>
 
@@ -166,6 +171,9 @@ Each review is a folder, `REVISAO_DADOS/<id>/`, with `revisao.json` (state), `v<
 - One reviewer per review.
 
 ## Credits
+
+The tags, stretches, keyboard keys and the learning line were inspired by the video review in [DougBot](https://github.com/DougBotAPP/DougBot) (AGPL-3.0). No code was copied; this project was written separately.
+
 
 The screenshots use an excerpt of *Big Buck Bunny*, © 2008 Blender Foundation, [www.bigbuckbunny.org](https://www.bigbuckbunny.org), under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The color of the v2 shown in the screenshots was changed for the demo.
 

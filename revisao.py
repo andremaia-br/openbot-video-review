@@ -13,6 +13,8 @@ URL = os.environ.get('REVISAO_URL', 'http://127.0.0.1:8095/')
 WEB = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'web')
 AUTOMACAO = os.environ.get('REVISAO_AUTOMACAO', os.path.expanduser('~/.config/OpenBot/automation'))
 ABERTOS = ('rascunho', 'reaberto')  # o que o "Enviar" leva
+CATEGORIAS = {'corte': 'Corte/ritmo', 'texto': 'Texto/legenda', 'motion': 'Motion/animação', 'som': 'Som/música',
+              'cor': 'Cor/imagem', 'broll': 'B-roll/imagens de apoio', 'outro': 'Outro'}
 TIPOS = {'.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.m4a': 'audio/mp4'}
 ID = re.compile(r'[a-z0-9][a-z0-9-]{0,60}')
 CHAVE = re.compile(r'[A-Za-z0-9_-]{20,64}')
@@ -102,6 +104,11 @@ def achar(r, aid):
 def quadro_de(r, c):
     m = meta(r, c['v'])
     return min(m['frames'] - 1, int(c['t'] * m['fps'] + 1e-6))
+
+
+def quadro_fim(r, c):
+    m = meta(r, c['v'])
+    return min(m['frames'] - 1, int(c['t2'] * m['fps'] + 1e-6))
 
 
 def tc(seg, fps):
@@ -210,8 +217,12 @@ def acordar(r, texto):
         raise Erro(f"Não consegui avisar o {r['agente_nome']}: {e}.")
 
 
+APRENDER = ('Antes da próxima versão, guarde na sua skill ou na sua memória o que destes apontamentos vale para os próximos vídeos '
+            '(gosto do revisor, ritmo, texto, som), não só para este.')
+
+
 def rodape(r):
-    return (f"\nLeia com: revisao ler {r['id']}\n"
+    return (f"\n{APRENDER}\nLeia com: revisao ler {r['id']}\n"
             f"Depois de corrigir: revisao versao {r['id']} VIDEO_NOVO.mp4, depois revisao corrigido {r['id']} AP \"o que mudou\" para cada apontamento, "
             f"e poste o cartão (revisao cartao {r['id']}) com o openbot.html_render." +
             (f"\nResponda em: {r['onde']}" if r.get('onde') else ''))
@@ -237,6 +248,24 @@ def tracos(x):
             raise Erro('Desenho inválido.')
         out.append({'k': k, 'c': c, 'p': [[round(float(a), 4), round(float(b), 4)] for a, b in p]})
     return out
+
+
+def categoria(x):
+    if x in (None, ''):
+        return None
+    if x not in CATEGORIAS:
+        raise Erro('Tipo de apontamento inválido.')
+    return x
+
+
+def fim(x, t, m):
+    """Fim do trecho (s) ou None para um ponto; precisa vir depois do começo e caber no vídeo."""
+    if x in (None, ''):
+        return None
+    x = float(x)
+    if not t < x <= m['frames'] / m['fps']:
+        raise Erro('O fim do trecho precisa vir depois do começo e dentro do vídeo.')
+    return round(x, 4)
 
 
 def imagem(r, c, dado):
@@ -278,13 +307,15 @@ def a_salvar(r, d):
             c.update(texto=texto, strokes=strokes)
         else:
             raise Erro('Este apontamento já foi enviado.')
+        c.update(cat=categoria(d.get('cat')), t2=fim(d.get('t2'), c['t'], meta(r, c['v'])))
     else:
         m = meta(r, v)
         t = float(d.get('t', 0))
         if not 0 <= t <= m['frames'] / m['fps']:
             raise Erro('Tempo fora do vídeo.')
+        cat, t2 = categoria(d.get('cat')), fim(d.get('t2'), t, m)
         r['seq'] += 1
-        c = {'id': f"a{r['seq']}", 'v': v, 't': round(t, 4), 'texto': texto, 'autor': r['revisor'], 'strokes': strokes,
+        c = {'id': f"a{r['seq']}", 'v': v, 't': round(t, 4), 't2': t2, 'cat': cat, 'texto': texto, 'autor': r['revisor'], 'strokes': strokes,
              'status': 'rascunho', 'nota': None, 'reaberto': None, 'criado': agora(), 'historico': []}
         r['apontamentos'].append(c)
     c['atualizado'] = int(time.time() * 1000)
@@ -307,8 +338,13 @@ def a_enviar(r, d):
     if not L:
         raise Erro('Não há apontamentos para enviar.')
     re_ = sum(c['status'] == 'reaberto' for c in L)
+    cats = {}
+    for c in L:
+        if c.get('cat'):
+            cats[CATEGORIAS[c['cat']]] = cats.get(CATEGORIAS[c['cat']], 0) + 1
     acordar(r, f"Revisão de vídeo \"{r['titulo']}\" (id {r['id']}): {r['revisor']} enviou {len(L)} apontamento(s) "
-               f"sobre a v{ultima(r)}" + (f", {re_} reaberto(s)" if re_ else '') + '.' + rodape(r))
+               f"sobre a v{ultima(r)}" + (f", {re_} reaberto(s)" if re_ else '') +
+               (' (' + ', '.join(f'{n} {k}' for k, n in cats.items()) + ')' if cats else '') + '.' + rodape(r))
     for c in L:
         c['historico'].append({'em': agora(), 'quem': r['revisor'], 'acao': 'reabriu' if c['status'] == 'reaberto' else 'enviou', 'v': c['v'],
                                'texto': c['reaberto'] if c['status'] == 'reaberto' else c['texto']})
@@ -331,7 +367,7 @@ def a_aprovar_video(r, d):
     if any(c['status'] != 'aprovado' for c in r['apontamentos']):
         raise Erro('Ainda há apontamentos em aberto.')
     acordar(r, f"Revisão de vídeo \"{r['titulo']}\" (id {r['id']}): {r['revisor']} aprovou a v{ultima(r)}. O vídeo está pronto; "
-               f"a revisão está encerrada." + (f"\nResponda em: {r['onde']}" if r.get('onde') else ''))
+               f"a revisão está encerrada. Antes de entregar, guarde na sua skill ou na sua memória o que funcionou neste vídeo." + (f"\nResponda em: {r['onde']}" if r.get('onde') else ''))
     r.update(status='aprovada', aprovada_em=agora())
     limpar_cache(r)
 
@@ -348,7 +384,7 @@ ACOES = {'salvar': a_salvar, 'apagar': a_apagar, 'enviar': a_enviar, 'aprovar': 
 
 
 def estado(r):
-    campos = ('id', 'v', 't', 'texto', 'autor', 'strokes', 'status', 'nota', 'reaberto', 'atualizado')
+    campos = ('id', 'v', 't', 't2', 'cat', 'texto', 'autor', 'strokes', 'status', 'nota', 'reaberto', 'atualizado')
     return {'titulo': r['titulo'], 'agente': r['agente_nome'], 'revisor': r['revisor'], 'status': r['status'],
             'aprovada_em': r.get('aprovada_em'), 'versoes': [{'n': v['n'], 'meta': v['meta']} for v in r['versoes']],
             'apontamentos': [{k: c.get(k) for k in campos} for c in r['apontamentos']]}
@@ -515,12 +551,15 @@ def cmd_ler(a):
         out = {k: r[k] for k in ('id', 'titulo', 'status', 'revisor', 'onde')}
         out['versao_atual'] = ultima(r)
         out['apontamentos'] = [{**{k: c[k] for k in ('id', 'v', 'texto', 'autor', 'status', 'nota', 'reaberto', 'strokes', 'historico')},
-                                'segundos': c['t'], 'tempo': tc(c['t'], meta(r, c['v'])['fps']), 'quadro': quadro_de(r, c),
+                                'tipo': CATEGORIAS.get(c.get('cat')), 'segundos': c['t'], 'tempo': tc(c['t'], meta(r, c['v'])['fps']),
+                                'quadro': quadro_de(r, c),
+                                **({'fim_segundos': c['t2'], 'fim_tempo': tc(c['t2'], meta(r, c['v'])['fps']), 'fim_quadro': quadro_fim(r, c)}
+                                   if c.get('t2') is not None else {}),
                                 'imagem': pasta(r['id'], 'ap', f"{c['id']}.jpg")} for c in L]
         return print(json.dumps(out, ensure_ascii=False, indent=1))
     print(f"Revisão {r['id']}: \"{r['titulo']}\". Revisor: {r['revisor']}. Versão atual: v{ultima(r)}. "
           f"Situação: {'APROVADA' if r['status'] == 'aprovada' else 'aberta'}.")
-    print('Tempo = minutos:segundos:quadro, em segundos e no número do quadro da versão indicada. Posições do desenho: % da largura (x) e da altura (y), a partir do canto de cima à esquerda.')
+    print('Tempo = minutos:segundos:quadro, em segundos e no número do quadro da versão indicada; "A → B" é um trecho, do começo ao fim. Posições do desenho: % da largura (x) e da altura (y), a partir do canto de cima à esquerda.')
     if not L:
         return print('\nNenhum apontamento enviado ainda.')
     falta = [c for c in L if c['status'] == 'enviado']
@@ -528,7 +567,12 @@ def cmd_ler(a):
           f"aprovados: {sum(c['status'] == 'aprovado' for c in L)}")
     for c in L:
         m = meta(r, c['v'])
-        print(f"\n[{c['id']}] {c['status'].upper()} · {tc(c['t'], m['fps'])} ({c['t']:.2f} s, quadro {quadro_de(r, c)} da v{c['v']})")
+        tipo = f" · {CATEGORIAS[c['cat']]}" if c.get('cat') else ''
+        if c.get('t2') is not None:
+            print(f"\n[{c['id']}] {c['status'].upper()}{tipo} · trecho {tc(c['t'], m['fps'])} → {tc(c['t2'], m['fps'])} "
+                  f"({c['t']:.2f}–{c['t2']:.2f} s, quadros {quadro_de(r, c)}–{quadro_fim(r, c)} da v{c['v']})")
+        else:
+            print(f"\n[{c['id']}] {c['status'].upper()}{tipo} · {tc(c['t'], m['fps'])} ({c['t']:.2f} s, quadro {quadro_de(r, c)} da v{c['v']})")
         for h in c['historico']:
             if h['acao'] in ('enviou', 'reabriu'):
                 print(f"  {h['quem']} ({h['acao']} na v{h['v']}): {h['texto'] or '(sem texto, só desenho)'}")
@@ -538,7 +582,7 @@ def cmd_ler(a):
                 print(f"  {h['quem']} aprovou.")
         for s in c['strokes']:
             print(f'  Desenho: {desenho(s)}')
-        print(f"  Imagem do quadro{' com o desenho' if c.get('img_desenho') else ''}: {pasta(r['id'], 'ap', c['id'] + '.jpg')}")
+        print(f"  Imagem do quadro{' inicial' if c.get('t2') is not None else ''}{' com o desenho' if c.get('img_desenho') else ''}: {pasta(r['id'], 'ap', c['id'] + '.jpg')}")
     print(rodape(r))
 
 
@@ -595,6 +639,10 @@ def cmd_corrigido(a):
         m = meta(r, n)
         if not 0 <= t <= m['frames'] / m['fps']:
             raise Erro('--tempo fora da duração da versão atual.')
+        if c.get('t2') is not None:
+            c['t2'] = round(min(m['frames'] / m['fps'], c['t2'] + t - c['t']), 4)
+            if c['t2'] <= t:
+                c['t2'] = None
         c.update(status='corrigido', nota=a.nota, v=n, t=round(t, 4), atualizado=int(time.time() * 1000))
         c['historico'].append({'em': agora(), 'quem': r['agente_nome'], 'acao': 'corrigiu', 'v': n, 'nota': a.nota})
     mudar(revisao(a.id)['id'], fn)

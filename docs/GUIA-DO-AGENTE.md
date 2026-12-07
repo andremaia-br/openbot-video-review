@@ -31,9 +31,15 @@ O comando imprime um HTML pequeno. Poste esse HTML como página com `openbot.htm
 ## Como ler um apontamento
 
 - Tempo: `minutos:segundos:quadro`. A saída também traz os segundos e o número do quadro na versão indicada.
+- Trecho: `trecho A → B` é um apontamento que vale do começo ao fim desse intervalo (no `--json`: `fim_segundos`, `fim_tempo`, `fim_quadro`). A imagem é do quadro inicial. Ao marcar corrigido com `--tempo`, o fim anda junto.
+- Tipo: o assunto que o revisor marcou (Corte/ritmo, Texto/legenda, Motion/animação, Som/música, Cor/imagem, B-roll/imagens de apoio, Outro). No `--json`: `tipo`. Pode faltar.
 - Desenho: o tipo e a posição em % da largura (x) e da altura (y), a partir do canto de cima à esquerda.
 - Imagem: um JPG do quadro exato, já com o desenho do revisor por cima. Abra a imagem antes de corrigir.
 - Situações: `enviado` (a corrigir), `corrigido` (esperando o revisor), `aprovado`, `reaberto` (o revisor reabriu; o motivo aparece no histórico do item).
+
+## Aprender com a revisão
+
+Cada aviso pede: antes da próxima versão, guarde na sua skill ou na sua memória o que dos apontamentos vale para os próximos vídeos (gosto do revisor, ritmo, texto, som), não só para este. Na aprovação final, guarde o que funcionou. Faça isso de verdade, em poucas linhas, sem repetir o que já está guardado.
 
 ## Regras
 

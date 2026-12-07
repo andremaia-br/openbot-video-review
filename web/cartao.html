@@ -40,6 +40,17 @@ main{display:grid;grid-template-columns:1fr;gap:0}
 .mk i{width:12px;height:12px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--amb);box-shadow:0 0 0 2px var(--bg)}
 .mk.enviado i{background:var(--ac)}.mk.corrigido i{background:#b07cff}.mk.aprovado i{background:var(--grn)}.mk.reaberto i{background:var(--red)}
 .mk.sel i{transform:rotate(-45deg) scale(1.35)}
+.band{position:absolute;top:20px;height:10px;border-radius:3px;opacity:.55;pointer-events:none;background:var(--amb)}
+.band.enviado{background:var(--ac)}.band.corrigido{background:#b07cff}.band.aprovado{background:var(--grn)}.band.reaberto{background:var(--red)}
+.band.tmp{display:none;background:var(--red);opacity:.75}body.marcando .band.tmp{display:block}
+.markbar{display:none;align-items:center;gap:8px;margin-top:8px;padding:8px;border-radius:12px;background:var(--panel);border:1px solid var(--red)}
+.markbar b{flex:1;text-align:center;font-variant-numeric:tabular-nums}
+body.marcando .markbar{display:flex}body.marcando #add,body.marcando #cv,body.marcando .hint{display:none}
+.hint{display:none;font-size:12px;color:var(--mut);text-align:center;margin-top:6px}
+@media (pointer:fine){.hint{display:block}}
+.cats{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.cat{padding:6px 10px;border-radius:999px;background:var(--panel2);font-size:13px;font-weight:600;color:var(--mut)}.cat.on{background:var(--ac);color:#fff}
+.kind{font-size:12px;color:var(--mut);margin-bottom:2px}.kind b{color:var(--tx);font-weight:600}
 .ctl{display:flex;align-items:center;gap:4px;margin-top:2px}
 .ctl .ib{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--mut)}
 .ctl .ib:active{background:var(--panel2)}
@@ -84,13 +95,13 @@ main{display:grid;grid-template-columns:1fr;gap:0}
 #cv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 body.compondo #cv{pointer-events:auto;touch-action:none;cursor:crosshair}
 body.compondo #player::after{content:"";position:absolute;inset:0;border:2px solid var(--red);border-radius:12px;pointer-events:none}
-body.compondo #ov,body.compondo .big,body.compondo #tl,body.compondo .ctl,body.compondo #add{display:none}
+body.compondo #ov,body.compondo .big,body.compondo #tl,body.compondo .ctl,body.compondo #add,body.compondo .hint{display:none}
 .tools{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
 .sw{width:30px;height:30px;border-radius:50%;border:3px solid transparent}.sw.on{border-color:#fff}
 textarea{width:100%;min-height:96px;margin-top:12px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--tx);font-family:inherit;font-size:16px;line-height:1.4;resize:vertical}
 textarea:focus{outline:2px solid var(--ac);border-color:transparent}
 .sl{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
-.sl b{font-variant-numeric:tabular-nums;flex:0 0 64px;color:var(--amb)}
+.sl b{font-variant-numeric:tabular-nums;flex:0 0 auto;min-width:64px;color:var(--amb)}
 .ok{text-align:center;padding:24px 12px}.ok .big{font-size:42px}
 .toast{max-height:0;overflow:hidden;opacity:0;transition:.25s;text-align:center;font-weight:600;color:var(--grn)}
 .toast.show{max-height:40px;opacity:1;padding-top:8px}
@@ -142,7 +153,7 @@ body.compacto #rev{display:block}
       <canvas id="cv" width="960" height="540"></canvas>
       <button class="big" id="bigplay" aria-label="Tocar"><span>▶</span></button>
     </div>
-    <div class="tl" id="tl"><div class="track"><div class="prog" id="prog"></div></div><div id="marks"></div><div class="head" id="head"></div></div>
+    <div class="tl" id="tl"><div class="track"><div class="prog" id="prog"></div></div><div id="marks"></div><div class="band tmp" id="mBand"></div><div class="head" id="head"></div></div>
     <div class="ctl">
       <button class="ib" id="b2" title="Voltar 2 s (Shift+←)">−2s</button>
       <button class="ib" id="b1" title="Quadro anterior (←)">‹ 1q</button>
@@ -152,7 +163,9 @@ body.compacto #rev{display:block}
       <div class="tc" id="tc">00:00:00</div>
       <button class="spd" id="spd">1×</button>
     </div>
+    <div class="markbar"><button class="btn" id="mCancel">Cancelar</button><b id="mTc"></b><button class="btn pri" id="mOk">Fim aqui</button></div>
     <button class="btn pri add" id="add">＋ Comentar em <span id="addtc">00:00:00</span></button>
+    <div class="hint">Espaço ou K toca · J/L ±2 s · ←/→ quadro (Shift ±2 s) · N comenta · M som</div>
     <div class="toast" id="toast"></div>
 <div class="scrim" id="compS"><div class="sheet">
   <div class="sbar"><button class="btn" id="cCancel">Cancelar</button><b id="cTc"></b><button class="btn pri" id="cSave">Salvar</button></div>
@@ -167,6 +180,8 @@ body.compacto #rev{display:block}
         <button class="tk" id="dUndo" aria-label="Desfazer">↶</button>
       </span>
     </div>
+    <div class="cats" id="cCats"></div>
+    <div class="tools"><span class="mut" style="font-size:13px">Trecho:</span><button class="btn" id="cRange"></button><button class="btn" id="cRangeX" aria-label="Tirar o trecho">✕</button></div>
     <textarea id="cTxt" placeholder="O que mudar neste ponto?"></textarea>
   </div>
 </div></div>
@@ -198,6 +213,8 @@ const seekFrame = f => { v.pause(); v.currentTime = Math.max(0, Math.min((v.dura
 const visible = () => S.list.filter(c => c.v <= S.view).sort((a, b) => a.t - b.t);
 const pending = () => S.list.filter(c => c.status === 'rascunho' || c.status === 'reaberto');
 const label = s => ({rascunho: 'não enviado', enviado: 'enviado', corrigido: 'corrigido pelo ' + S.agente, aprovado: 'aprovado', reaberto: 'reaberto'}[s]);
+const CATS = {corte: 'Corte/ritmo', texto: 'Texto/legenda', motion: 'Motion', som: 'Som/música', cor: 'Cor/imagem', broll: 'B-roll', outro: 'Outro'};
+const onde = c => c.t2 != null ? `${tc(c.t)} → ${tc(c.t2)}` : tc(c.t);
 const esc = s => String(s || '').replace(/[&<>"]/g, m => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[m]));
 function lines(s) { // traço livre, seta, retângulo ou elipse -> polilinhas em coordenadas 0..1
   const p = s.p, k = s.k || 'livre';
@@ -301,6 +318,7 @@ function Player(cnv) {
     duration: {get: () => M ? M.frames / M.fps : NaN},
     currentTime: {get: () => t, set: x => { if (!M) return; t = Math.max(0, Math.min(x, P.duration - .5 / M.fps)); hd = null;
       if (playing) { audio.pause(); waiting = false; startAudio() } else if (started) { draw(); wantHD() } ev('seeked') }},
+    muted: {get: () => audio.muted, set: x => { audio.muted = x }},
     playbackRate: {get: () => rate, set: x => { if (playing && !audioOk && !hold) { t = clock(); c0 = t; t0 = performance.now() } rate = x; audio.playbackRate = x }},
   });
   let started = false; // só baixa áudio e quadros depois de abrir a revisão
@@ -326,6 +344,8 @@ function tick() {
   $('#tc').innerHTML = `${tc(t)} <small>/ ${d ? tc(d).slice(0, 5) : '—'}</small>`; $('#addtc').textContent = tc(t);
   const here = !v.paused ? null : visible().find(c => c.v === S.view && fr(c.t) === fr(t) && c.strokes.length);
   $('#ov').innerHTML = here ? svgStrokes(here.strokes) : '';
+  if (marcando()) { const t0 = +$('#compS').dataset.t, a = Math.min(t0, t), b = Math.max(t0, t);
+    $('#mTc').textContent = `${tc(t0)} → ${tc(t)}`; $('#mBand').style.left = (d ? a / d * 100 : 0) + '%'; $('#mBand').style.width = (d ? (b - a) / d * 100 : 0) + '%' }
   if (!v.paused) requestAnimationFrame(tick);
 }
 function setPlaying() { const p = !v.paused; $('#pp').textContent = p ? '❚❚' : '▶'; $('#player').classList.toggle('playing', p); if (p) requestAnimationFrame(tick) }
@@ -344,14 +364,27 @@ $('#spd').onclick = e => { const r = [1, 1.5, 2, .5], n = r[(r.indexOf(v.playbac
   tl.addEventListener('pointermove', e => drag && go(e));
   tl.addEventListener('pointerup', () => drag = false);
 })();
+// atalhos no computador: espaço/K, J/L ±2 s, setas por quadro (Shift ±2 s), Home/End, N/Enter/C comenta, M som
 document.addEventListener('keydown', e => {
-  if (e.target.matches('textarea,input') || $('.scrim.open')) { if (e.key === 'Escape') closeSheets(); return }
-  const f = fr(v.currentTime), k = e.key;
+  if (e.target.matches('textarea,input') || $('.scrim.open')) {
+    if (e.key === 'Escape') closeSheets();
+    else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && $('#compS').classList.contains('open')) { e.preventDefault(); $('#cSave').click() }
+    return;
+  }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const f = fr(v.currentTime), k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (document.body.classList.contains('compacto') && k !== ' ') return;
-  if (k === ' ') { e.preventDefault(); toggle() }
-  else if (k === 'ArrowLeft') { e.preventDefault(); seekFrame(f - (e.shiftKey ? 2 * FPS : 1)) }
-  else if (k === 'ArrowRight') { e.preventDefault(); seekFrame(f + (e.shiftKey ? 2 * FPS : 1)) }
-  else if ((k === 'c' || k === 'C') && podeComentar()) { e.preventDefault(); openComposer() }
+  const ok = () => e.preventDefault();
+  if (k === ' ' || k === 'k') { ok(); toggle() }
+  else if (k === 'ArrowLeft') { ok(); seekFrame(f - (e.shiftKey ? 2 * FPS : 1)) }
+  else if (k === 'ArrowRight') { ok(); seekFrame(f + (e.shiftKey ? 2 * FPS : 1)) }
+  else if (k === 'j') { ok(); seekFrame(f - 2 * FPS) }
+  else if (k === 'l') { ok(); seekFrame(f + 2 * FPS) }
+  else if (k === 'Home') { ok(); seekFrame(0) }
+  else if (k === 'End') { ok(); seekFrame(Math.round((v.duration || 0) * FPS)) }
+  else if (k === 'm') { ok(); v.muted = !v.muted; toast(v.muted ? 'Som desligado (M liga)' : 'Som ligado') }
+  else if (marcando()) { if (k === 'Enter') { ok(); $('#mOk').click() } else if (k === 'Escape') { ok(); $('#mCancel').click() } }
+  else if ((k === 'n' || k === 'c' || k === 'Enter') && podeComentar()) { ok(); openComposer() }
 });
 
 /* ---------- lista ---------- */
@@ -365,7 +398,7 @@ function render() {
   $('#nsend').textContent = n; $('#send').disabled = !n;
   $('#vers').innerHTML = S.versoes.map(x => `<button data-v="${x.n}" class="${x.n === S.view ? 'on' : ''}">v${x.n}</button>`).join('');
   $('#cnt').textContent = L.length ? `${L.length}` : '';
-  $('#marks').innerHTML = d ? L.map(c => `<button class="mk ${c.status} ${c.id === sel ? 'sel' : ''}" data-id="${c.id}" style="left:${c.t / d * 100}%" aria-label="${tc(c.t)}"><i></i></button>`).join('') : '';
+  $('#marks').innerHTML = d ? L.filter(c => c.t2 != null).map(c => `<span class="band ${c.status}" style="left:${c.t / d * 100}%;width:${(c.t2 - c.t) / d * 100}%"></span>`).join('') + L.map(c => `<button class="mk ${c.status} ${c.id === sel ? 'sel' : ''}" data-id="${c.id}" style="left:${c.t / d * 100}%" aria-label="${tc(c.t)}"><i></i></button>`).join('') : '';
   const abertos = S.list.filter(c => c.status !== 'aprovado').length;
   $('#alldone').innerHTML = fechada() ? `<div class="done">✓ Vídeo aprovado${S.aprovada_em ? ' em ' + S.aprovada_em.slice(8, 10) + '/' + S.aprovada_em.slice(5, 7) : ''}.</div>`
     : S.versoes.length && ultimaV && !abertos ? `<div class="done ${S.list.length ? '' : 'neutro'}">${S.list.length ? '✓ Todos os apontamentos aprovados.' : 'Se o vídeo já está pronto, sem apontamentos:'}<br><button class="btn grn" id="aprV">Aprovar o vídeo</button></div>` : '';
@@ -373,6 +406,7 @@ function render() {
     <article class="card ${c.id === sel ? 'sel' : ''}" data-id="${c.id}">
       <button class="thumb" data-go="${c.id}"><img src="${BASE}ap/${c.id}.jpg?${c.atualizado}" alt=""><span class="t">${tc(c.t)}</span></button>
       <div class="body">
+        ${c.cat || c.t2 != null ? `<div class="kind">${c.cat ? `<b>${CATS[c.cat]}</b>` : ''}${c.cat && c.t2 != null ? ' · ' : ''}${c.t2 != null ? 'trecho ' + onde(c) : ''}</div>` : ''}
         <p>${esc(c.texto) || '<span class="mut">(só desenho)</span>'}</p>
         <div class="meta"><span class="who">${esc(c.autor)}${last() > 1 ? ` · v${c.v}` : ''}</span><span class="chip ${c.status}">${label(c.status)}</span><span class="ic">${icons(c)}</span></div>
         ${c.nota ? `<div class="reply"><b>${esc(S.agente)}:</b> ${esc(c.nota)}</div>` : ''}
@@ -416,10 +450,18 @@ document.addEventListener('click', e => {
 
 /* ---------- comentar: desenho direto sobre o player ---------- */
 const cv = $('#cv'), cx = cv.getContext('2d');
-let editing = null, strokes = [], color = '#ff4d5e', tool = 'livre', cur = null, reopenMode = false, cImg = '', cV = 0;
+let editing = null, strokes = [], color = '#ff4d5e', tool = 'livre', cur = null, reopenMode = false, cImg = '', cV = 0, cCat = null, cT2 = null;
+const marcando = () => document.body.classList.contains('marcando');
+function cabec() {
+  const t = +$('#compS').dataset.t, re = $('#cTc').dataset.re === '1';
+  $('#cTc').textContent = (re ? 'Reabrir · ' : '') + (cT2 != null ? `${tc(t)} → ${tc(cT2)}` : tc(t));
+  $('#cRange').textContent = cT2 != null ? `até ${tc(cT2)} · mudar` : '⟷ Marcar o fim';
+  $('#cRangeX').style.display = cT2 != null ? '' : 'none';
+  $('#cCats').innerHTML = Object.entries(CATS).map(([k, n]) => `<button class="cat ${k === cCat ? 'on' : ''}" data-cat="${k}">${n}</button>`).join('');
+}
 function drawAll() { cx.clearRect(0, 0, cv.width, cv.height); riscar(cv, strokes) }
 function openComposer(c = null, reopen = false) {
-  v.pause(); editing = c; reopenMode = reopen;
+  v.pause(); editing = c; reopenMode = reopen; document.body.classList.remove('marcando');
   if (c) seekFrame(fr(c.t));
   const t = c ? c.t : (fr(v.currentTime) + .5) / FPS, re = reopen || (c && c.status === 'reaberto');
   cV = c && !reopen ? c.v : S.view;
@@ -427,11 +469,27 @@ function openComposer(c = null, reopen = false) {
   strokes = c ? JSON.parse(JSON.stringify(c.strokes)) : [];
   $('#cTxt').value = c ? (re ? (reopen && c.status !== 'reaberto' ? '' : c.reaberto || '') : c.texto) : '';
   $('#cTxt').placeholder = re ? 'Por que reabrir? O que ainda falta?' : 'O que mudar neste ponto?';
-  $('#cTc').textContent = (re ? 'Reabrir · ' : '') + tc(t); $('#compS').dataset.t = t;
+  cCat = c ? c.cat || null : null; cT2 = c ? (c.t2 ?? null) : null;
+  $('#cTc').dataset.re = re ? '1' : ''; $('#compS').dataset.t = t; cabec();
   drawAll(); document.body.classList.add('compondo');
   $('#compS').classList.add('open'); $('#player').scrollIntoView({block: 'nearest', behavior: 'smooth'});
 }
 $('#add').onclick = () => openComposer();
+$('#cCats').onclick = e => { const b = e.target.closest('[data-cat]'); if (b) { cCat = cCat === b.dataset.cat ? null : b.dataset.cat; cabec() } };
+// trecho: o compositor sai da frente, o revisor toca ou arrasta até o fim e toca em "Fim aqui"
+function sairMarcacao() { v.pause(); document.body.classList.remove('marcando'); document.body.classList.add('compondo'); $('#compS').classList.add('open'); seekFrame(fr(+$('#compS').dataset.t)); cabec(); drawAll() }
+$('#cRange').onclick = () => {
+  const t0 = +$('#compS').dataset.t;
+  $('#compS').classList.remove('open'); document.body.classList.remove('compondo'); document.body.classList.add('marcando');
+  seekFrame(fr(cT2 ?? Math.min(t0 + 1, (v.duration || t0) - .5 / FPS)));
+};
+$('#cRangeX').onclick = () => { cT2 = null; cabec() };
+$('#mCancel').onclick = sairMarcacao;
+$('#mOk').onclick = () => {
+  const t0 = +$('#compS').dataset.t, f = fr(v.currentTime);
+  if (f <= fr(t0)) return toast('O fim precisa vir depois do começo');
+  cT2 = (f + .5) / FPS; sairMarcacao();
+};
 document.querySelectorAll('.sw').forEach(b => b.onclick = () => { color = b.dataset.c; document.querySelectorAll('.sw').forEach(x => x.classList.toggle('on', x === b)) });
 $('#dUndo').onclick = () => { strokes.pop(); drawAll() };
 const pt = e => { const r = cv.getBoundingClientRect(); return [+((e.clientX - r.left) / r.width).toFixed(4), +((e.clientY - r.top) / r.height).toFixed(4)] };
@@ -440,7 +498,7 @@ cv.addEventListener('pointermove', e => { if (!cur) return; if (cur.k === 'livre
 const endStroke = () => { if (cur && cur.k !== 'livre' && Math.hypot(cur.p[1][0] - cur.p[0][0], cur.p[1][1] - cur.p[0][1]) < .01) { strokes.pop(); drawAll() } cur = null };
 cv.addEventListener('pointerup', endStroke); cv.addEventListener('pointercancel', endStroke);
 document.querySelectorAll('.tk[data-k]').forEach(b => b.onclick = () => { tool = b.dataset.k; document.querySelectorAll('.tk[data-k]').forEach(x => x.classList.toggle('on', x === b)) });
-function closeSheets() { pararEnvio(); document.querySelectorAll('.scrim').forEach(s => s.classList.remove('open')); document.body.classList.remove('compondo'); strokes = []; cur = null; drawAll(); tick() }
+function closeSheets() { pararEnvio(); document.querySelectorAll('.scrim').forEach(s => s.classList.remove('open')); document.body.classList.remove('compondo', 'marcando'); strokes = []; cur = null; drawAll(); tick() }
 $('#cCancel').onclick = closeSheets;
 async function composto(src, st) { // o quadro em alta com o desenho por cima: é a imagem que o videomaker lê
   const im = new Image(); im.crossOrigin = 'anonymous'; im.src = src; await im.decode();
@@ -451,7 +509,7 @@ async function composto(src, st) { // o quadro em alta com o desenho por cima: �
 $('#cSave').onclick = async () => {
   const texto = $('#cTxt').value.trim(), b = $('#cSave');
   if (!texto && !strokes.length) return toast('Escreva ou desenhe algo');
-  const d = {texto, strokes, v: cV};
+  const d = {texto, strokes, v: cV, cat: cCat, t2: cT2};
   if (editing) { d.id = editing.id; if (reopenMode) d.reabrir = true } else d.t = +$('#compS').dataset.t;
   b.disabled = true; b.textContent = 'Salvando…';
   try {
@@ -468,7 +526,7 @@ $('#send').onclick = () => {
   v.pause();
   $('#sendBox').innerHTML = `<div class="sbar"><button class="btn" id="sCancel">Revisar</button><b>Enviar ao ${esc(S.agente)}</b><button class="btn pri" id="go">Enviar agora</button></div>
     <p class="mut" id="sCont" style="text-align:center;margin:10px 0 0"></p>
-    <div class="sec">${L.map(c => `<div class="sl"><b>${tc(c.t)}</b><span>${esc(c.status === 'reaberto' ? 'Reaberto: ' + (c.reaberto || '') : c.texto) || '(só desenho)'}${c.strokes.length ? ' ✏️' : ''}</span></div>`).join('')}</div>`;
+    <div class="sec">${L.map(c => `<div class="sl"><b>${onde(c)}</b><span>${c.cat ? `<span class="mut">${CATS[c.cat]}:</span> ` : ''}${esc(c.status === 'reaberto' ? 'Reaberto: ' + (c.reaberto || '') : c.texto) || '(só desenho)'}${c.strokes.length ? ' ✏️' : ''}</span></div>`).join('')}</div>`;
   $('#sCancel').onclick = closeSheets;
   $('#sendS').classList.add('open'); $('#sendS').scrollIntoView({block: 'nearest', behavior: 'smooth'});
   const enviar = async () => {
@@ -498,7 +556,7 @@ $('#rev').onclick = abrir;
 if (innerHeight >= 600) abrir(); else carregar();
 $('#fechar').onclick = () => { closeSheets(); v.pause(); sel = null; document.body.classList.add('compacto'); render() };
 // o que o videomaker fizer aparece sozinho (nova versão, corrigidos)
-setInterval(() => { if (!document.hidden && !document.body.classList.contains('compacto') && !document.querySelector('.scrim.open')) carregar() }, 30000);
+setInterval(() => { if (!document.hidden && !document.body.classList.contains('compacto') && !document.querySelector('.scrim.open') && !marcando()) carregar() }, 30000);
 render();
 </script>
 </body>

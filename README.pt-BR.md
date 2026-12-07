@@ -29,9 +29,12 @@ Esta ferramenta resolve os três. O agente posta um cartão pequeno. Um toque ab
 | **Revisar quadro a quadro** | Tocar, pausar, andar um quadro (`‹ 1q`, `1q ›`), pular 2 s e mudar a velocidade. O tempo aparece como `minutos:segundos:quadro`. |
 | **Desenhar no quadro** | Traço livre, seta, retângulo e círculo, em vermelho, amarelo ou branco, com desfazer. O desenho é feito direto sobre o vídeo. |
 | **Comentar** | Cada apontamento guarda o quadro exato, o texto e o desenho. As marcas na linha do tempo levam de volta a ele. |
+| **Tipo e trecho** | Marque o assunto (Corte/ritmo, Texto/legenda, Motion, Som/música, Cor/imagem, B-roll, Outro) e, quando for um trecho, toque em **Marcar o fim**, toque ou arraste até onde ele acaba e toque em **Fim aqui**. O trecho vira uma faixa na linha do tempo. |
+| **Teclado no computador** | Espaço ou K toca, J/L pulam 2 s, ←/→ andam um quadro (Shift: 2 s), Home/End, N ou Enter comenta, M tira o som, Ctrl/⌘+Enter salva. |
 | **Enviar com um toque** | O **Enviar** mostra um resumo e envia sozinho em 10 s. **Revisar** cancela, e **Enviar agora** não espera. Só vão os apontamentos novos e os reabertos, nunca o mesmo duas vezes. |
 | **Acompanhar as versões** | Quando o agente manda a v2, ela aparece sozinha no cartão. Cada item corrigido vem com a resposta do agente, e você **aprova** ou **reabre** com o motivo. |
 | **Aprovar o vídeo** | Quando não sobra nada em aberto, **Aprovar o vídeo** avisa o agente e limpa o cache. |
+| **Aprender com cada revisão** | Cada aviso pede ao agente que guarde na skill ou na memória o que dos apontamentos vale para os próximos vídeos e, na aprovação, o que funcionou. |
 
 <table><tr>
 <td width="62%"><img src="docs/img/02-desenhar.png" alt="Seta e círculo desenhados sobre o quadro pausado, com o campo de comentário embaixo"><br><sub>Desenhe e comente no quadro pausado.</sub></td>
@@ -55,6 +58,8 @@ A corrigir: 3  ·  corrigidos esperando o revisor: 0  ·  aprovados: 0
   Desenho: círculo vermelho x 59–71%, y 68–88%
   Imagem do quadro com o desenho: /…/big-buck-bunny-trailer/ap/a1.jpg
 ```
+
+Um apontamento com tipo e trecho aparece assim: `[a2] ENVIADO · Som/música · trecho 00:12:03 → 00:15:10 (12.12–15.40 s, quadros 303–385 da v1)`. No `--json`, cada apontamento traz também `tipo`, `fim_segundos`, `fim_tempo` e `fim_quadro`.
 
 <p align="center"><img src="docs/img/05-imagem-do-agente.jpg" width="560" alt="O quadro em alta resolução com a seta e o círculo vermelhos, como o agente vê"><br><sub>A imagem que o agente abre: o quadro em alta resolução com o seu desenho.</sub></p>
 
@@ -166,6 +171,9 @@ Cada revisão é uma pasta, `REVISAO_DADOS/<id>/`, com `revisao.json` (o estado)
 - Um revisor por revisão.
 
 ## Créditos
+
+Os tipos, os trechos, os atalhos e a linha de aprendizado foram inspirados na revisão de vídeo do [DougBot](https://github.com/DougBotAPP/DougBot) (AGPL-3.0). Nenhum código foi copiado; este projeto foi escrito à parte.
+
 
 Os prints usam um trecho de *Big Buck Bunny*, © 2008 Blender Foundation, [www.bigbuckbunny.org](https://www.bigbuckbunny.org), sob a licença [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). A cor da v2 mostrada nos prints foi alterada para a demonstração.
 

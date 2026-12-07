@@ -37,6 +37,7 @@ Esta ferramenta resolve os três. O agente posta um cartão pequeno. Um toque ab
 | **Pular para qualquer ponto** | Ao arrastar a linha do tempo, nada é baixado até o dedo parar; aí carrega só aquele ponto. Um aviso **Carregando…** aparece no meio do vídeo se o pulo ou o play demorar mais que um instante. |
 | **Enviar com um toque** | O **Enviar** mostra um resumo e envia sozinho em 10 s. **Revisar** cancela, **Enviar agora** não espera, e tocar numa linha abre aquele apontamento para editar. Só vão os apontamentos novos e os reabertos, nunca o mesmo duas vezes. |
 | **Acompanhar as versões** | Quando o agente manda a v2, ela aparece sozinha no cartão. Cada item corrigido vem com a resposta do agente, e você **aprova** ou **reabre** com o motivo. |
+| **Link para quem é de fora** | **Link externo**, ao lado da lista, cria um link público para quem não usa o OpenBot: um cliente, um professor, um colega. A pessoa escreve o nome e usa o mesmo player para comentar, desenhar, anexar arquivos e enviar. O **Enviar** dispara a mesma rotina do agente, e o aviso diz que veio de fora. Ela vê só os apontamentos dela e as respostas do agente, nunca os seus, e não aprova o vídeo inteiro. O link só existe depois que você toca no botão; **Desligar o link** corta o acesso. |
 | **Aprovar o vídeo** | Quando não sobra nada em aberto, **Aprovar o vídeo** avisa o agente e limpa o cache. |
 | **Aprender com cada revisão** | Cada aviso pede ao agente que guarde na skill ou na memória o que dos apontamentos vale para os próximos vídeos e, na aprovação, o que funcionou. |
 
@@ -78,7 +79,7 @@ Uma nota sobre o vídeo inteiro, com um arquivo anexado, aparece assim:
   Arquivo anexado para usar (1.0 MB): /…/big-buck-bunny-trailer/anexos/a2/trilha-calma.mp3
 ```
 
-No `--json`: `video_inteiro` e `anexos` (os caminhos dos arquivos).
+No `--json`: `video_inteiro`, `anexos` (os caminhos dos arquivos) e `link_publico` (o apontamento veio do link público; o `ler` também avisa em texto).
 
 <p align="center"><img src="docs/img/05-imagem-do-agente.jpg" width="560" alt="O quadro em alta resolução com a seta e o círculo vermelhos, como o agente vê"><br><sub>A imagem que o agente abre: o quadro em alta resolução com o seu desenho.</sub></p>
 
@@ -168,6 +169,7 @@ Use os mesmos valores no servidor e nos agentes que rodam o comando `revisao`.
 |---|---|
 | `revisao nova VIDEO --titulo T --agente ID --nome N --rotina ID --onde ONDE` | Cria a revisão e imprime o cartão |
 | `revisao cartao ID` | Imprime o cartão de novo |
+| `revisao link ID [--novo] [--desligar]` | Imprime o link público para quem é de fora (cria se ainda não existe). `--novo` troca o link; `--desligar` desliga |
 | `revisao ler ID [--json]` | Lista os apontamentos enviados: tempo, texto, desenho, imagem e arquivos anexados |
 | `revisao versao ID VIDEO [--nota TEXTO]` | Manda a próxima versão (v2, v3…) |
 | `revisao corrigido ID AP "o que mudou" [--tempo SEG]` | Marca um apontamento como corrigido |
@@ -180,6 +182,7 @@ Cada revisão é uma pasta, `REVISAO_DADOS/<id>/`, com `revisao.json` (o estado)
 ## Segurança
 
 - Cada revisão tem uma chave aleatória (24 bytes) no endereço. Quem tem o link pode abrir e anotar aquela revisão, então não mande o link para fora do OpenBot.
+- O link público tem outra chave aleatória. Cada navegador que o abre ganha um cookie `HttpOnly` só daquele link; com ele o servidor mostra e muda só os apontamentos e arquivos daquela pessoa. Sem o cookie, nada muda. A página vem marcada como `noindex`. Desligar ou trocar o link tira o acesso de todos que o tinham, e o link público aceita no máximo 5 GB de anexos por revisão.
 - O servidor só escuta em `127.0.0.1`. Quem o publica é o proxy reverso.
 - A chave nunca vai para os registros do servidor, e a unidade do systemd só deixa gravar na pasta de dados.
 - Os anexos saem com `Content-Security-Policy: sandbox` e `nosniff`; o que não é imagem, áudio, vídeo ou PDF é baixado em vez de aberto. O nome do arquivo é limpo, então não sai da pasta do apontamento.
@@ -191,7 +194,7 @@ Cada revisão é uma pasta, `REVISAO_DADOS/<id>/`, com `revisao.json` (o estado)
 - No computador, o OpenBot desenha os botões dele no canto de cima à direita do cartão. O cartão deixa esse canto livre.
 - Quando o OpenBot não deixa o cartão usar a tela cheia do navegador, o botão de tela cheia ocupa o cartão inteiro.
 - Depois de um pulo, o play leva cerca de 1 s para começar, porque a imagem espera o som.
-- Um revisor por revisão.
+- Um revisor do OpenBot por revisão; pelo link público, quantas pessoas de fora quiser, cada uma identificada só pelo nome que escreve.
 - Os anexos não são reduzidos nem convertidos: o agente recebe o arquivo como foi enviado.
 
 ## Créditos

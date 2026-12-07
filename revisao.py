@@ -4,8 +4,9 @@
 Cada revisão é uma pasta em DADOS/<id>/ com revisao.json (estado), v<n>/ (versões do vídeo), ap/ (imagem de cada apontamento)
 e anexos/<apontamento>/ (arquivos que o revisor mandou para usar no vídeo).
 O cartão só funciona com a chave da revisão no caminho: https://.../revisao/<chave>/...
+O link público (revisao link) tem outra chave: quem é de fora do OpenBot diz o nome, comenta e envia; só vê e mexe no que é seu.
 """
-import argparse, base64, contextlib, fcntl, json, mimetypes, os, re, secrets, shutil, subprocess, sys, tempfile, threading, time, unicodedata
+import argparse, base64, contextlib, fcntl, html, json, mimetypes, os, re, secrets, shutil, subprocess, sys, tempfile, threading, time, unicodedata
 import urllib.error, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -20,6 +21,7 @@ TIPOS = {'.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '
 ID = re.compile(r'[a-z0-9][a-z0-9-]{0,60}')
 CHAVE = re.compile(r'[A-Za-z0-9_-]{20,64}')
 ANEXO_MAX, ANEXOS_MAX = 1 << 30, 20  # por arquivo, por apontamento
+PUBLICO_MAX = 5 << 30  # soma dos anexos que o link público aceita por revisão
 
 
 class Erro(Exception):
@@ -74,18 +76,24 @@ _chaves = {}
 
 
 def por_chave(chave):
+    """(id da revisão, é o link público?) ou (None, False)."""
     if not CHAVE.fullmatch(chave):
-        return None
-    rid = _chaves.get(chave)
-    if rid is None or not os.path.isdir(pasta(rid)):
-        _chaves.clear()
-        for d in os.listdir(DADOS) if os.path.isdir(DADOS) else []:
-            try:
-                _chaves[ler_rev(d)['chave']] = d
-            except (OSError, ValueError, KeyError):
-                pass
+        return None, False
+    for de_novo in (False, True):
+        if de_novo:
+            _chaves.clear()
+            for d in os.listdir(DADOS) if os.path.isdir(DADOS) else []:
+                with contextlib.suppress(OSError, ValueError, KeyError):
+                    r = ler_rev(d)
+                    _chaves[r['chave']] = d
+                    if r.get('publica'):
+                        _chaves[r['publica']] = d
         rid = _chaves.get(chave)
-    return rid
+        with contextlib.suppress(OSError, ValueError, KeyError):
+            r = ler_rev(rid) if rid else {}
+            if chave in (r.get('chave'), r.get('publica')):
+                return rid, chave == r.get('publica')
+    return None, False
 
 
 def ultima(r):
@@ -96,9 +104,9 @@ def meta(r, n):
     return next(v['meta'] for v in r['versoes'] if v['n'] == n)
 
 
-def achar(r, aid):
+def achar(r, aid, eu=None, qualquer=False):
     c = next((c for c in r['apontamentos'] if c['id'] == aid), None)
-    if not c:
+    if not c or not (meu(c, eu) or qualquer and ve(c, eu)):
         raise Erro(f'Apontamento {aid!r} não existe nesta revisão.')
     return c
 
@@ -248,6 +256,43 @@ def rodape(r):
 
 
 # ---------- ações do cartão ----------
+# eu = None é o revisor do OpenBot (cartão do chat); no link público, eu = o código do navegador da pessoa ('' sem cookie).
+
+def meu(c, eu):
+    return c.get('dono') == eu
+
+
+def ve(c, eu):
+    return meu(c, eu) if eu is not None else not c.get('dono') or c['status'] != 'rascunho'
+
+
+def quem(r, eu):
+    if eu is None:
+        return r['revisor']
+    nome = r.get('convidados', {}).get(eu, {}).get('nome') if eu else None
+    if not nome:
+        raise Erro('Escreva seu nome antes de comentar.')
+    return nome
+
+
+def a_nome(r, d, eu):
+    nome = re.sub(r'\s+', ' ', str(d.get('nome') or '')).strip()[:60]
+    if eu is None or not eu or not nome:
+        raise Erro('Escreva seu nome.')
+    r.setdefault('convidados', {})[eu] = {'nome': nome, 'em': agora()}
+    for c in r['apontamentos']:
+        if meu(c, eu):
+            c['autor'] = nome
+
+
+def a_link(r, d, eu):
+    if eu is not None:
+        raise Erro('Só o revisor do OpenBot mexe no link público.')
+    if d.get('desligar'):
+        r.pop('publica', None)
+    elif not r.get('publica'):
+        r['publica'] = secrets.token_urlsafe(24)
+
 
 def aberta(r):
     if r['status'] != 'aberta':
@@ -309,10 +354,11 @@ def imagem(r, c, dado):
         os.replace(tmp, dst)
 
 
-def a_salvar(r, d):
+def a_salvar(r, d, eu):
     aberta(r)
+    autor = quem(r, eu)
     texto, strokes = str(d.get('texto') or '').strip()[:4000], tracos(d.get('strokes', []))
-    c = achar(r, d['id']) if d.get('id') else None
+    c = achar(r, d['id'], eu) if d.get('id') else None
     geral = c.get('geral', False) if c else bool(d.get('geral'))
     if geral:
         strokes = []
@@ -337,8 +383,10 @@ def a_salvar(r, d):
             raise Erro('Tempo fora do vídeo.')
         cat, t2 = categoria(d.get('cat')), None if geral else fim(d.get('t2'), t, m)
         r['seq'] += 1
-        c = {'id': f"a{r['seq']}", 'v': v, 't': round(t, 4), 't2': t2, 'cat': cat, 'texto': texto, 'autor': r['revisor'], 'strokes': strokes,
+        c = {'id': f"a{r['seq']}", 'v': v, 't': round(t, 4), 't2': t2, 'cat': cat, 'texto': texto, 'autor': autor, 'strokes': strokes,
              'status': 'rascunho', 'nota': None, 'reaberto': None, 'criado': agora(), 'historico': [], 'geral': geral, 'anexos': []}
+        if eu is not None:
+            c['dono'] = eu
         r['apontamentos'].append(c)
     c['atualizado'] = int(time.time() * 1000)
     if not geral:
@@ -346,9 +394,9 @@ def a_salvar(r, d):
     return c['id']
 
 
-def a_apagar(r, d):
+def a_apagar(r, d, eu):
     aberta(r)
-    c = achar(r, d.get('id'))
+    c = achar(r, d.get('id'), eu)
     if c['status'] != 'rascunho':
         raise Erro('Só dá para apagar o que ainda não foi enviado.')
     r['apontamentos'].remove(c)
@@ -357,9 +405,9 @@ def a_apagar(r, d):
     shutil.rmtree(pasta(r['id'], 'anexos', c['id']), ignore_errors=True)
 
 
-def editavel(r, aid):
+def editavel(r, aid, eu):
     aberta(r)
-    c = achar(r, aid)
+    c = achar(r, aid, eu)
     if c['status'] not in ABERTOS:
         raise Erro('Este apontamento já foi enviado.')
     return c
@@ -371,13 +419,16 @@ def nome_anexo(nome):
     return base[:100] + ext[:12]
 
 
-def anexar(rid, aid, nome, rfile, n):
+def anexar(rid, aid, nome, rfile, n, eu):
     """Grava o corpo do pedido em anexos/<aid>/<nome> (fora da trava: um vídeo grande não segura o cartão)."""
     if not re.fullmatch(r'a\d+', aid) or not 0 < n <= ANEXO_MAX:
         raise Erro(f'O arquivo precisa ter até {ANEXO_MAX >> 20} MB.')
     with trava(rid):
-        if len(editavel(ler_rev(rid), aid).get('anexos', [])) >= ANEXOS_MAX:
+        r = ler_rev(rid)
+        if len(editavel(r, aid, eu).get('anexos', [])) >= ANEXOS_MAX:
             raise Erro(f'Até {ANEXOS_MAX} arquivos por apontamento.')
+        if eu is not None and n + sum(a['tam'] for c in r['apontamentos'] for a in c.get('anexos', []) if c.get('dono')) > PUBLICO_MAX:
+            raise Erro('O link público já recebeu o máximo de arquivos desta revisão. Fale com quem mandou o link.')
     d = pasta(rid, 'anexos', aid)
     os.makedirs(d, exist_ok=True)
     tmp = os.path.join(d, f'.envio-{secrets.token_hex(6)}')
@@ -392,7 +443,7 @@ def anexar(rid, aid, nome, rfile, n):
         os.chmod(tmp, 0o644)
 
         def fn(r):
-            c = editavel(r, aid)
+            c = editavel(r, aid, eu)
             L = c.setdefault('anexos', [])
             usados, nm = {a['nome'] for a in L}, nome_anexo(nome)
             base, ext, k = *os.path.splitext(nm), 1
@@ -408,8 +459,8 @@ def anexar(rid, aid, nome, rfile, n):
             os.remove(tmp)
 
 
-def a_tirar_anexo(r, d):
-    c = editavel(r, d.get('id'))
+def a_tirar_anexo(r, d, eu):
+    c = editavel(r, d.get('id'), eu)
     a = next((a for a in c.get('anexos', []) if a['nome'] == d.get('nome')), None)
     if not a:
         raise Erro('Este arquivo não está no apontamento.')
@@ -421,9 +472,10 @@ def a_tirar_anexo(r, d):
         os.remove(pasta(r['id'], 'anexos', c['id'], a['nome']))
 
 
-def a_enviar(r, d):
+def a_enviar(r, d, eu):
     aberta(r)
-    L = [c for c in r['apontamentos'] if c['status'] in ABERTOS]
+    autor = quem(r, eu)
+    L = [c for c in r['apontamentos'] if c['status'] in ABERTOS and meu(c, eu)]
     if not L:
         raise Erro('Não há apontamentos para enviar.')
     re_ = sum(c['status'] == 'reaberto' for c in L)
@@ -433,31 +485,35 @@ def a_enviar(r, d):
     for c in L:
         if c.get('cat'):
             cats[CATEGORIAS[c['cat']]] = cats.get(CATEGORIAS[c['cat']], 0) + 1
-    acordar(r, f"Revisão de vídeo \"{r['titulo']}\" (id {r['id']}): {r['revisor']} enviou {len(L)} apontamento(s) "
+    acordar(r, f"Revisão de vídeo \"{r['titulo']}\" (id {r['id']}): {autor}" + (' (de fora do OpenBot, pelo link público)' if eu is not None else '') + f" enviou {len(L)} apontamento(s) "
                f"sobre a v{ultima(r)}" + (f", {re_} reaberto(s)" if re_ else '') +
                (' (' + ', '.join(f'{n} {k}' for k, n in cats.items()) + ')' if cats else '') +
-               (f", {ger} sobre o vídeo inteiro" if ger else '') + (f", com {nax} arquivo(s) anexado(s) para usar" if nax else '') + '.' + rodape(r))
+               (f", {ger} sobre o vídeo inteiro" if ger else '') + (f", com {nax} arquivo(s) anexado(s) para usar" if nax else '') + '.' +
+               ('\nQuem mandou não está no OpenBot: a resposta para essa pessoa é a nova versão e o "corrigido" de cada apontamento, '
+                'que ela vê no mesmo link.' if eu is not None else '') + rodape(r))
     for c in L:
         for a in c.get('anexos', []):
             a['enviado'] = True
-        c['historico'].append({'em': agora(), 'quem': r['revisor'], 'acao': 'reabriu' if c['status'] == 'reaberto' else 'enviou', 'v': c['v'],
+        c['historico'].append({'em': agora(), 'quem': autor, 'acao': 'reabriu' if c['status'] == 'reaberto' else 'enviou', 'v': c['v'],
                                'texto': c['reaberto'] if c['status'] == 'reaberto' else c['texto']})
         c['status'] = 'enviado'
     r['envios'].append({'em': agora(), 'v': ultima(r), 'ids': [c['id'] for c in L]})
 
 
-def a_aprovar(r, d):
+def a_aprovar(r, d, eu):
     aberta(r)
-    c = achar(r, d.get('id'))
+    c = achar(r, d.get('id'), eu, qualquer=eu is None)  # o revisor do OpenBot também aprova o que veio do link público
     if c['status'] != 'corrigido':
         raise Erro('Só dá para aprovar o que o videomaker marcou como corrigido.')
     c['status'] = 'aprovado'
-    c['historico'].append({'em': agora(), 'quem': r['revisor'], 'acao': 'aprovou'})
+    c['historico'].append({'em': agora(), 'quem': quem(r, eu), 'acao': 'aprovou'})
     c['atualizado'] = int(time.time() * 1000)
 
 
-def a_aprovar_video(r, d):
+def a_aprovar_video(r, d, eu):
     aberta(r)
+    if eu is not None:
+        raise Erro('Quem aprova o vídeo inteiro é quem pediu o vídeo.')
     if any(c['status'] != 'aprovado' for c in r['apontamentos']):
         raise Erro('Ainda há apontamentos em aberto.')
     acordar(r, f"Revisão de vídeo \"{r['titulo']}\" (id {r['id']}): {r['revisor']} aprovou a v{ultima(r)}. O vídeo está pronto; "
@@ -475,14 +531,19 @@ def limpar_cache(r):
 
 
 ACOES = {'salvar': a_salvar, 'apagar': a_apagar, 'enviar': a_enviar, 'aprovar': a_aprovar, 'aprovar_video': a_aprovar_video,
-         'tirar_anexo': a_tirar_anexo}
+         'tirar_anexo': a_tirar_anexo, 'nome': a_nome, 'link': a_link}
 
 
-def estado(r):
+def estado(r, eu=None):
     campos = ('id', 'v', 't', 't2', 'cat', 'texto', 'autor', 'strokes', 'status', 'nota', 'reaberto', 'atualizado', 'geral', 'anexos')
-    return {'titulo': r['titulo'], 'agente': r['agente_nome'], 'revisor': r['revisor'], 'status': r['status'],
-            'aprovada_em': r.get('aprovada_em'), 'versoes': [{'n': v['n'], 'meta': v['meta'], 'nota': v.get('nota')} for v in r['versoes']],
-            'apontamentos': [{k: c.get(k) for k in campos} for c in r['apontamentos']]}
+    out = {'titulo': r['titulo'], 'agente': r['agente_nome'], 'status': r['status'], 'publico': eu is not None,
+           'aprovada_em': r.get('aprovada_em'), 'versoes': [{'n': v['n'], 'meta': v['meta'], 'nota': v.get('nota')} for v in r['versoes']],
+           'apontamentos': [{**{k: c.get(k) for k in campos}, 'meu': meu(c, eu)} for c in r['apontamentos'] if ve(c, eu)]}
+    if eu is None:
+        out.update(revisor=r['revisor'], link=f"{URL}{r['publica']}/" if r.get('publica') else None)
+    else:
+        out['nome'] = r.get('convidados', {}).get(eu, {}).get('nome') if eu else None
+    return out
 
 
 # ---------- servidor ----------
@@ -548,21 +609,43 @@ class H(BaseHTTPRequestHandler):
                 n -= len(b)
 
     def rota(self):
+        """(id da revisão, resto do caminho, eu): eu é None no cartão do chat e o cookie da pessoa no link público."""
         _, chave, resto = (self.path.split('?', 1)[0].split('/', 2) + ['', ''])[:3]
-        rid = por_chave(chave)
+        rid, publico = por_chave(chave)
         if not rid:
             self.corpo(404, b'')
-        return rid, resto
+        self.chave = chave
+        m = re.search(r'(?:^|;)\s*rq=([A-Za-z0-9_-]{20,64})', self.headers.get('Cookie') or '')
+        return rid, resto, (m.group(1) if m else '') if publico else None
+
+    def pagina(self, r, eu):
+        base = f'{URL}{self.chave}/'
+        h = ('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,'
+             f'viewport-fit=cover"><meta name="robots" content="noindex"><title>Revisão · {html.escape(r["titulo"])}</title></head>'
+             f"<body><script>window.REVISAO={{base:'{base}',pagina:true}}</script><script src=\"{base}app.js\"></script></body></html>").encode()
+        self.send_response(200)
+        if eu == '':  # o navegador de quem abre o link público ganha um código: é assim que o servidor sabe o que é dele
+            u = urllib.parse.urlsplit(URL)
+            self.send_header('Set-Cookie', f'rq={secrets.token_urlsafe(24)}; Path={u.path}{self.chave}/; Max-Age=31536000; HttpOnly; SameSite=Lax'
+                             + ('; Secure' if u.scheme == 'https' else ''))
+        for k, val in (('Content-Type', 'text/html; charset=utf-8'), ('Content-Length', str(len(h))), ('Cache-Control', 'no-store'),
+                       ('X-Robots-Tag', 'noindex'), ('Referrer-Policy', 'no-referrer'), ('X-Content-Type-Options', 'nosniff')):
+            self.send_header(k, val)
+        self.end_headers()
+        if self.command != 'HEAD':
+            self.wfile.write(h)
 
     def do_GET(self):
-        rid, p = self.rota()
+        rid, p, eu = self.rota()
         if not rid:
             return
         if p == 'app.js':
             return self.arquivo(os.path.join(WEB, 'app.js'), 'no-cache')
         r = ler_rev(rid)
+        if p == '':
+            return self.pagina(r, eu)
         if p == 'api/estado':
-            return self.json(200, estado(r))
+            return self.json(200, estado(r, eu))
         if p == 'capa.jpg':
             return self.arquivo(pasta(rid, f'v{ultima(r)}', 'capa.jpg'), 'no-cache')
         m = re.fullmatch(r'v(\d+)/(meta\.json|audio\.m4a|capa\.jpg|q/(\d{4})\.jpg|quadro/(\d+)\.jpg)', p)
@@ -575,13 +658,13 @@ class H(BaseHTTPRequestHandler):
                 quadro(vdir, mt, int(m.group(4)))
             return self.arquivo(os.path.join(vdir, m.group(2)), 'max-age=31536000, immutable')
         m = re.fullmatch(r'ap/(a\d+)\.jpg', p)
-        if m:
+        if m and any(c['id'] == m.group(1) and ve(c, eu) for c in r['apontamentos']):
             return self.arquivo(pasta(rid, 'ap', p[3:]), 'max-age=31536000, immutable')  # o cartão muda a URL a cada edição
         m = re.fullmatch(r'anexos/(a\d+)/([^/]+)', p)
         if m:
             aid, nome = m.group(1), urllib.parse.unquote(m.group(2))
             c = next((c for c in r['apontamentos'] if c['id'] == aid), None)
-            if c and any(a['nome'] == nome for a in c.get('anexos', [])):
+            if c and ve(c, eu) and any(a['nome'] == nome for a in c.get('anexos', [])):
                 tipo = mimetypes.guess_type(nome)[0] or 'application/octet-stream'
                 ver = tipo.startswith(('image/', 'video/', 'audio/')) and tipo != 'image/svg+xml' or tipo == 'application/pdf'
                 disp = ('inline' if ver else 'attachment') + "; filename*=UTF-8''" + urllib.parse.quote(nome)
@@ -599,7 +682,7 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
-        rid, p = self.rota()
+        rid, p, eu = self.rota()
         if not rid:
             return
         n = int(self.headers.get('Content-Length') or 0)
@@ -607,7 +690,7 @@ class H(BaseHTTPRequestHandler):
         if m:
             q = urllib.parse.parse_qs(self.path.partition('?')[2])
             try:
-                return self.json(200, estado(anexar(rid, m.group(1), q.get('nome', [''])[0], self.rfile, n)))
+                return self.json(200, estado(anexar(rid, m.group(1), q.get('nome', [''])[0], self.rfile, n, eu), eu))
             except Erro as e:
                 self.close_connection = True
                 return self.json(409, {'erro': str(e)})
@@ -620,7 +703,9 @@ class H(BaseHTTPRequestHandler):
             if not isinstance(d, dict):
                 raise ValueError
             res = {}
-            out = estado(mudar(rid, lambda r: res.update(id=acao(r, d))))
+            if eu == '':
+                raise Erro('Recarregue a página (o navegador não guardou o acesso; veja se ele aceita cookies).')
+            out = estado(mudar(rid, lambda r: res.update(id=acao(r, d, eu))), eu)
             if isinstance(res.get('id'), str):
                 out['id'] = res['id']
             self.json(200, out)
@@ -670,7 +755,7 @@ def cmd_ler(a):
         out = {k: r[k] for k in ('id', 'titulo', 'status', 'revisor', 'onde')}
         out['versao_atual'] = ultima(r)
         out['apontamentos'] = [{**{k: c[k] for k in ('id', 'v', 'texto', 'autor', 'status', 'nota', 'reaberto', 'strokes', 'historico')},
-                                'video_inteiro': bool(c.get('geral')),
+                                'video_inteiro': bool(c.get('geral')), 'link_publico': bool(c.get('dono')),
                                 'anexos': [pasta(r['id'], 'anexos', c['id'], a['nome']) for a in c.get('anexos', [])],
                                 'tipo': CATEGORIAS.get(c.get('cat')), 'segundos': c['t'], 'tempo': tc(c['t'], meta(r, c['v'])['fps']),
                                 'quadro': quadro_de(r, c),
@@ -696,6 +781,8 @@ def cmd_ler(a):
                   f"({c['t']:.2f}–{c['t2']:.2f} s, quadros {quadro_de(r, c)}–{quadro_fim(r, c)} da v{c['v']})")
         else:
             print(f"\n[{c['id']}] {c['status'].upper()}{tipo} · {tc(c['t'], m['fps'])} ({c['t']:.2f} s, quadro {quadro_de(r, c)} da v{c['v']})")
+        if c.get('dono'):
+            print(f"  Veio do link público: {c['autor']} não está no OpenBot e vê a sua resposta no link (versão nova e \"corrigido\").")
         for h in c['historico']:
             if h['acao'] in ('enviou', 'reabriu'):
                 print(f"  {h['quem']} ({h['acao']} na v{h['v']}): {h['texto'] or '(sem texto, só desenho)'}")
@@ -758,7 +845,7 @@ def cmd_versao(a):
 def cmd_corrigido(a):
     def fn(r):
         aberta(r)
-        c = achar(r, a.ap)
+        c = achar(r, a.ap, qualquer=True)
         if c['status'] != 'enviado':
             raise Erro(f"{a.ap} está {c['status']}; só dá para marcar como corrigido o que foi enviado.")
         n = ultima(r)
@@ -786,6 +873,16 @@ def cmd_ajustar(a):
                 r['agente_nome' if k == 'nome' else k] = getattr(a, k)
     r = mudar(revisao(a.id)['id'], fn)
     print(json.dumps({k: r.get(k) for k in ('id', 'titulo', 'agente_nome', 'rotina', 'onde', 'revisor')}, ensure_ascii=False))
+
+
+def cmd_link(a):
+    def fn(r):
+        if a.desligar:
+            r.pop('publica', None)
+        elif a.novo or not r.get('publica'):
+            r['publica'] = secrets.token_urlsafe(24)
+    r = mudar(revisao(a.id)['id'], fn)
+    print('Link público desligado: quem tinha o link não entra mais.' if a.desligar else f"{URL}{r['publica']}/")
 
 
 def cmd_cartao(a):
@@ -844,6 +941,12 @@ def main():
     for k in ('titulo', 'rotina', 'onde', 'revisor', 'nome'):
         x.add_argument('--' + k)
     x.set_defaults(f=cmd_ajustar)
+    x = s.add_parser('link', help='imprime o link público, para quem é de fora do OpenBot comentar e enviar')
+    x.add_argument('id')
+    g = x.add_mutually_exclusive_group()
+    g.add_argument('--novo', action='store_true', help='troca o link (o antigo para de funcionar)')
+    g.add_argument('--desligar', action='store_true', help='desliga o link público')
+    x.set_defaults(f=cmd_link)
     x = s.add_parser('cartao', help='imprime o cartão (HTML) da revisão')
     x.add_argument('id')
     x.set_defaults(f=cmd_cartao)

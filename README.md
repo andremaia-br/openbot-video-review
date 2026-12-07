@@ -37,6 +37,7 @@ This tool fixes all three. The agent posts one small card. A tap opens a review 
 | **Jump anywhere fast** | Scrubbing downloads nothing until your finger stops; then only that point loads. A **Carregando…** sign shows in the middle of the video if a jump or a play takes more than a moment. |
 | **Send in one tap** | **Send** shows a summary and sends by itself after 10 s. **Review** cancels, **Send now** skips the wait, and tapping a line opens that note to edit. Only new and reopened notes are sent, never the same note twice. |
 | **Follow the versions** | When the agent uploads v2, the card shows it by itself. Each fixed note comes with the agent's answer, and you **Approve** or **Reopen** it with a reason. |
+| **Link for outsiders** | **Link externo**, next to the list, creates a public link for someone without OpenBot: a client, a teacher, a colleague. They type their name and use the same player to comment, draw, attach files and send. **Send** wakes the same agent routine, and the notice says the notes came from outside. They see only their own notes and the agent's answers to them, never yours, and cannot approve the whole video. The link exists only after you tap the button; **Desligar o link** cuts access. |
 | **Approve the video** | When nothing is open, **Approve the video** tells the agent and clears the cache. |
 | **Learn from each review** | Each notice asks the agent to save, in its skill or memory, what from the notes applies to its next videos, and what worked when the video is approved. |
 
@@ -78,7 +79,7 @@ A note on the whole video and an attached file read like this:
   Arquivo anexado para usar (1.0 MB): /…/big-buck-bunny-trailer/anexos/a2/trilha-calma.mp3
 ```
 
-With `--json`: `video_inteiro` and `anexos` (the file paths).
+With `--json`: `video_inteiro`, `anexos` (the file paths) and `link_publico` (the note came from the public link; `ler` also says so in plain text).
 
 <p align="center"><img src="docs/img/05-imagem-do-agente.jpg" width="560" alt="The full-resolution frame with the red arrow and circle, as the agent sees it"><br><sub>The image the agent opens: the full-resolution frame with your drawing.</sub></p>
 
@@ -168,6 +169,7 @@ Set the same values for the server and for the agents that run the `revisao` com
 |---|---|
 | `revisao nova VIDEO --titulo T --agente ID --nome N --rotina ID --onde WHERE` | Creates a review and prints the card |
 | `revisao cartao ID` | Prints the card again |
+| `revisao link ID [--novo] [--desligar]` | Prints the public link for outsiders (creates it if needed). `--novo` replaces it; `--desligar` turns it off |
 | `revisao ler ID [--json]` | Lists the notes sent: time, text, drawing, image and attached files |
 | `revisao versao ID VIDEO [--nota TEXT]` | Uploads the next version (v2, v3…) |
 | `revisao corrigido ID NOTE "what changed" [--tempo SEC]` | Marks a note as fixed |
@@ -180,6 +182,7 @@ Each review is a folder, `REVISAO_DADOS/<id>/`, with `revisao.json` (state), `v<
 ## Security
 
 - Each review has a random key (24 bytes) in its address. Anyone with the link can open and annotate that review, so keep the link inside OpenBot.
+- The public link has its own random key. Each browser that opens it gets an `HttpOnly` cookie scoped to that link; the server uses it to show and change only that person's notes and files. Without the cookie nothing can be changed. The page is marked `noindex`. Turning the link off or replacing it locks out everyone who had it, and the public link accepts at most 5 GB of attachments per review.
 - The server listens only on `127.0.0.1`. The reverse proxy publishes it.
 - The server never logs the key, and the systemd unit lets it write only to the data folder.
 - Attached files are served with `Content-Security-Policy: sandbox` and `nosniff`; anything that is not an image, audio, video or PDF downloads instead of opening. File names are cleaned, so a name cannot leave the note's folder.
@@ -191,7 +194,7 @@ Each review is a folder, `REVISAO_DADOS/<id>/`, with `revisao.json` (state), `v<
 - On desktop, OpenBot draws its own buttons over the card's top-right corner. The card leaves that corner empty.
 - When OpenBot does not let the card use the browser's fullscreen, the fullscreen button fills the card instead.
 - After a jump, playing takes about 1 s to start, because the picture waits for the sound.
-- One reviewer per review.
+- One reviewer inside OpenBot per review; any number of outsiders through the public link, each identified only by the name they type.
 - Attached files are not shrunk or converted: the agent gets them as you sent them.
 
 ## Credits

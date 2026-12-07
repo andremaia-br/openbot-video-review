@@ -18,7 +18,8 @@ Passe o ID da rotina em `--rotina` ao criar cada revisão, ou depois com `revisa
 |---|---|
 | `revisao nova VIDEO --titulo "T" --agente SEU_ID --nome "Seu nome" --rotina ID --onde "canal #x"` | Cria a revisão e imprime o cartão em HTML |
 | `revisao cartao ID` | Imprime o cartão de novo |
-| `revisao ler ID` (ou `--json`) | Lista os apontamentos enviados: tempo, texto, desenho e caminho da imagem |
+| `revisao link ID [--novo] [--desligar]` | Imprime o link público, para quem é de fora do OpenBot comentar e enviar. `--novo` troca o link; `--desligar` corta o acesso |
+| `revisao ler ID` (ou `--json`) | Lista os apontamentos enviados: tempo, texto, desenho, caminho da imagem e dos arquivos anexados |
 | `revisao versao ID VIDEO [--nota "..."]` | Manda a nova versão (v2, v3…). O cartão já postado passa a mostrar essa versão |
 | `revisao corrigido ID AP "o que mudou" [--tempo SEG]` | Marca um apontamento como corrigido. Use `--tempo` se o ponto mudou de lugar na versão nova |
 | `revisao ajustar ID [--rotina] [--onde] [--titulo] [--nome] [--revisor]` | Muda os dados da revisão |
@@ -35,6 +36,9 @@ O comando imprime um HTML pequeno. Poste esse HTML como página com `openbot.htm
 - Tipo: o assunto que o revisor marcou (Corte/ritmo, Texto/legenda, Motion/animação, Som/música, Cor/imagem, B-roll/imagens de apoio, Outro). No `--json`: `tipo`. Pode faltar.
 - Desenho: o tipo e a posição em % da largura (x) e da altura (y), a partir do canto de cima à esquerda.
 - Imagem: um JPG do quadro exato, já com o desenho do revisor por cima. Abra a imagem antes de corrigir.
+- Vídeo inteiro: `VÍDEO INTEIRO (nota geral)` é um comentário sobre o vídeo todo, sem ponto no tempo (no `--json`: `video_inteiro: true`, sem imagem). Marque como corrigido do mesmo jeito; `--tempo` não se aplica.
+- Arquivos anexados: o que o revisor mandou para usar na correção. A saída traz o caminho de cada um (no `--json`: `anexos`). Use o arquivo dali.
+- Link público: o item traz "Veio do link público" e o nome que a pessoa escreveu (no `--json`: `link_publico: true`). Ela não está no OpenBot: a resposta para ela é a versão nova e o `revisao corrigido` de cada item, que aparecem no mesmo link.
 - Situações: `enviado` (a corrigir), `corrigido` (esperando o revisor), `aprovado`, `reaberto` (o revisor reabriu; o motivo aparece no histórico do item).
 
 ## Aprender com a revisão
@@ -44,5 +48,6 @@ Cada aviso pede: antes da próxima versão, guarde na sua skill ou na sua memór
 ## Regras
 
 - O link do cartão contém uma chave secreta. Não o mande fora do OpenBot.
+- Para quem é de fora, só o link público (botão "Link externo" do cartão ou `revisao link`), e só quando o revisor pedir. A pessoa só vê o que é dela e não aprova o vídeo inteiro.
 - Formatos aceitos: qualquer vídeo que o ffmpeg leia. O comando gera uma cópia leve (lado maior até 1280 px, até 30 qps). Um vídeo de 2 min leva uns 25 s.
 - Quando o revisor aprova o vídeo, o cache da revisão é limpo. O cartão continua abrindo.

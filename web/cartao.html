@@ -169,7 +169,7 @@ body.cheia .markbar{grid-row:4}body.cheia .toast{grid-row:5}body.cheia #compS{gr
 @media (max-width:560px){body.cheia .ctl{grid-column:1/-1}body.cheia #add{grid-column:1/-1;grid-row:4;width:100%;margin-top:8px}}
 @media (max-width:440px){.ctl .ib{width:38px}.ctl .fs{width:34px}}
 /* nota geral (vídeo inteiro) e anexos */
-.lh #addG{margin-left:auto;min-height:32px;padding:0 10px;font-size:13px}
+.lh{flex-wrap:wrap}.lh #cnt{margin-right:auto}.lh .btn{min-height:32px;padding:0 10px;font-size:13px}
 body.geral #cDraw,body.geral #cRangeRow,body.geral #add,body.geral #ov,body.compondo #addG,body.geral #addG,body.fechada #addG{display:none}
 .thumb.geral img{opacity:.35}.thumb.geral .t{left:50%;top:50%;bottom:auto;transform:translate(-50%,-50%);background:none;font-size:12px;white-space:nowrap}
 .files{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.files:empty{display:none}
@@ -178,6 +178,13 @@ body.geral #cDraw,body.geral #cRangeRow,body.geral #add,body.geral #ov,body.comp
 .fchip button{width:24px;height:24px;border-radius:6px;color:var(--mut)}.fchip button:hover{background:var(--line);color:var(--tx)}
 a.fchip{padding-right:9px}a.fchip:hover{background:var(--line)}
 .card .files{margin:2px 0 4px}
+/* link público: página própria (sem cartão para voltar) e o nome de quem comenta */
+body.pagina #fechar{display:none}
+#nomeS{display:none;position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.72);align-items:center;justify-content:center;padding:20px}
+#nomeS.open{display:flex}#nomeS .sheet{width:min(420px,100%)}#nomeS p{margin:0 0 10px}
+#nomeT,#lUrl{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--tx);font:inherit;font-size:16px}
+#lUrl{font:13px/1.3 var(--mono);margin-bottom:10px}#linkS .red{margin-top:6px}
+#nomeT:focus{outline:2px solid var(--ac);border-color:transparent}#nomeS .btn{width:100%;margin-top:10px;justify-content:center}
 </style>
 </head>
 <body>
@@ -234,10 +241,18 @@ a.fchip{padding-right:9px}a.fchip:hover{background:var(--line)}
 </div></div>
 
 <div class="scrim" id="sendS"><div class="sheet" id="sendBox"></div></div>
+<div class="scrim" id="linkS"><div class="sheet"><div class="sbar"><button class="btn" id="lFechar">Fechar</button><b>Link para quem é de fora</b><button class="btn pri" id="lCopiar">Copiar</button></div><div class="sec">
+  <input id="lUrl" readonly>
+  <p class="mut" style="margin:0">Quem abrir escreve o nome, comenta, anexa arquivos e envia direto ao <span id="lAg"></span>, sem conta no OpenBot. Vê só o que é dela: não vê os seus comentários nem aprova o vídeo.</p>
+  <button class="btn red" id="lDesligar">Desligar o link</button></div></div></div>
+<div id="nomeS"><form class="sheet" id="nomeF"><div class="sbar"><b>Revisão do vídeo</b></div><div class="sec">
+  <p class="mut">Escreva seu nome. Ele aparece nos seus comentários para quem vai editar o vídeo.</p>
+  <input id="nomeT" maxlength="60" autocomplete="name" placeholder="Seu nome" required><p class="erro" id="nomeE" hidden></p>
+  <button class="btn pri" id="nomeOk">Começar</button></div></form></div>
   </section>
   <section class="list"><div class="lst">
     <div id="alldone"></div>
-    <div class="lh"><h2>Apontamentos</h2><span class="mut" id="cnt"></span><button class="btn" id="addG" title="Comentário sobre o vídeo como um todo, sem ponto no tempo">＋ Nota geral</button></div>
+    <div class="lh"><h2>Apontamentos</h2><span class="mut" id="cnt"></span><button class="btn" id="addG" title="Comentário sobre o vídeo como um todo, sem ponto no tempo">＋ Nota geral</button><button class="btn" id="lnk" title="Link para quem é de fora do OpenBot comentar e enviar">Link externo</button></div>
     <div id="cards"></div>
   </div></section>
 </main>
@@ -247,7 +262,7 @@ a.fchip{padding-right:9px}a.fchip:hover{background:var(--line)}
 const BASE = window.REVISAO.base, API = BASE + 'api/';
 const $ = s => document.querySelector(s), v = Player($('#v'));
 let FPS = 25, AR = 16 / 9, sel = null;
-const S = {view: 0, versoes: [], list: [], titulo: '', agente: 'Videomaker', revisor: '', status: 'aberta'};
+const S = {view: 0, versoes: [], list: [], titulo: '', agente: 'Videomaker', publico: false, nome: null, status: 'aberta'};
 const vb = n => BASE + 'v' + n + '/';
 const last = () => S.versoes.length ? S.versoes[S.versoes.length - 1].n : 0;
 const vmeta = n => S.versoes.find(x => x.n === n).meta;
@@ -259,7 +274,7 @@ const tc = t => { const f = fr(t), s = Math.floor(f / FPS); return `${String(Mat
 const seekFrame = f => { v.pause(); v.currentTime = Math.max(0, Math.min((v.duration || 0) - .5 / FPS, (f + .5) / FPS)) };
 const ordem = (a, b) => !!b.geral - !!a.geral || a.t - b.t; // notas gerais primeiro, depois pelo tempo
 const visible = () => S.list.filter(c => c.v <= S.view).sort(ordem);
-const pending = () => S.list.filter(c => c.status === 'rascunho' || c.status === 'reaberto');
+const pending = () => S.list.filter(c => c.meu && (c.status === 'rascunho' || c.status === 'reaberto'));
 const label = s => ({rascunho: 'não enviado', enviado: 'enviado', corrigido: 'corrigido pelo ' + S.agente, aprovado: 'aprovado', reaberto: 'reaberto'}[s]);
 const CATS = {corte: 'Corte/ritmo', texto: 'Texto/legenda', motion: 'Motion', som: 'Som/música', cor: 'Cor/imagem', broll: 'B-roll', outro: 'Outro'};
 const onde = c => c.geral ? 'Vídeo inteiro' : c.t2 != null ? `${tc(c.t)} → ${tc(c.t2)}` : tc(c.t);
@@ -303,7 +318,8 @@ function subir(id, f, progresso) { // o arquivo vai cru, com barra de progresso 
 const carregar = () => fetch(API + 'estado', {cache: 'no-store'}).then(r => r.json()).then(aplicar).catch(() => toast('Sem conexão com o servidor da revisão'));
 function aplicar(e) {
   const antes = last();
-  Object.assign(S, {titulo: e.titulo, agente: e.agente, revisor: e.revisor, status: e.status, aprovada_em: e.aprovada_em, versoes: e.versoes, list: e.apontamentos});
+  Object.assign(S, {titulo: e.titulo, agente: e.agente, publico: e.publico, nome: e.nome, link: e.link, status: e.status, aprovada_em: e.aprovada_em, versoes: e.versoes, list: e.apontamentos});
+  $('#nomeS').classList.toggle('open', !!S.publico && !S.nome);
   if (antes && last() !== antes) $('#rev img').src = vb(last()) + 'capa.jpg';
   if (!S.view || (last() > antes && S.view === antes)) mostrar(last()); // a versão nova chegou: vai para ela
   else render();
@@ -487,7 +503,7 @@ function render() {
   $('#pill').className = 'pill ' + pl[0]; $('#pill').textContent = pl[1];
   const vn = S.versoes.find(x => x.n === S.view);
   $('#vnota').hidden = !(vn && vn.nota); $('#vnota').innerHTML = vn && vn.nota ? `<b>O que mudou na v${vn.n}:</b> ${esc(vn.nota)}` : '';
-  $('#add').style.display = podeComentar() ? '' : 'none'; $('#addG').hidden = !podeComentar();
+  $('#add').style.display = podeComentar() ? '' : 'none'; $('#addG').hidden = !podeComentar(); $('#lnk').hidden = S.publico || fechada();
   $('#nsend').textContent = n; $('#send').disabled = !n;
   $('#vers').innerHTML = S.versoes.map(x => `<button data-v="${x.n}" class="${x.n === S.view ? 'on' : ''}">v${x.n}</button>`).join('');
   $('#cnt').textContent = L.length ? `${L.length}` : '';
@@ -495,7 +511,7 @@ function render() {
   $('#marks').innerHTML = d ? LT.filter(c => c.t2 != null).map(c => `<span class="band ${c.status}" style="left:${c.t / d * 100}%;width:${(c.t2 - c.t) / d * 100}%"></span>`).join('') + LT.map(c => `<button class="mk ${c.status} ${c.id === sel ? 'sel' : ''}" data-id="${c.id}" style="left:${c.t / d * 100}%" aria-label="${tc(c.t)}"><i></i></button>`).join('') : '';
   const abertos = S.list.filter(c => c.status !== 'aprovado').length;
   $('#alldone').innerHTML = fechada() ? `<div class="done">✓ Vídeo aprovado${S.aprovada_em ? ' em ' + S.aprovada_em.slice(8, 10) + '/' + S.aprovada_em.slice(5, 7) : ''}.</div>`
-    : S.versoes.length && ultimaV && !abertos ? `<div class="done ${S.list.length ? '' : 'neutro'}">${S.list.length ? '✓ Todos os apontamentos aprovados.' : 'Se o vídeo já está pronto, sem apontamentos:'}<br><button class="btn grn" id="aprV">Aprovar o vídeo</button></div>` : '';
+    : S.versoes.length && ultimaV && !abertos && !S.publico ? `<div class="done ${S.list.length ? '' : 'neutro'}">${S.list.length ? '✓ Todos os apontamentos aprovados.' : 'Se o vídeo já está pronto, sem apontamentos:'}<br><button class="btn grn" id="aprV">Aprovar o vídeo</button></div>` : '';
   $('#cards').innerHTML = L.length ? L.map(c => `
     <article class="card ${c.id === sel ? 'sel' : ''}" data-id="${c.id}">
       ${c.geral ? `<button class="thumb geral" data-go="${c.id}"><img src="${vb(c.v)}capa.jpg" alt=""><span class="t">inteiro</span></button>`
@@ -516,14 +532,16 @@ const PEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 const BIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
 function icons(c) {
   if (fechada()) return '';
+  if (!c.meu) return '';
   const ed = `<button class="ib2" data-edit="${c.id}" aria-label="Editar">${PEN}</button>`;
   if (c.status === 'rascunho') return ed + `<button class="ib2" data-del="${c.id}" aria-label="Apagar">${BIN}</button>`;
   return c.status === 'reaberto' ? ed : '';
 }
 function acts(c) {
   if (fechada()) return '';
-  if (c.status === 'corrigido') return `<button class="btn grn" data-ok="${c.id}">✓ Aprovar</button><button class="btn red" data-reopen="${c.id}">Reabrir</button>`;
-  if (c.status === 'aprovado') return `<button class="btn" data-reopen="${c.id}">Reabrir</button>`;
+  const re = c.meu ? `<button class="btn ${c.status === 'corrigido' ? 'red' : ''}" data-reopen="${c.id}">Reabrir</button>` : '';
+  if (c.status === 'corrigido') return (c.meu || !S.publico ? `<button class="btn grn" data-ok="${c.id}">✓ Aprovar</button>` : '') + re;
+  if (c.status === 'aprovado') return re;
   return '';
 }
 const byId = id => S.list.find(c => c.id === id);
@@ -672,6 +690,21 @@ $('#send').onclick = () => {
   pararEnvio(); cont(); sendT = setInterval(cont, 1000);
 };
 
+/* ---------- link público ---------- */
+$('#lnk').onclick = async () => {
+  closeSheets(); let u = S.link;
+  if (!u) try { u = (await api('link')).link } catch (e) { return falhou(e) }
+  const d = $('#lDesligar'); delete d.dataset.sure; d.textContent = 'Desligar o link';
+  $('#lUrl').value = u; $('#lAg').textContent = S.agente; $('#linkS').classList.add('open'); $('#linkS').scrollIntoView({block: 'nearest', behavior: 'smooth'});
+};
+$('#lFechar').onclick = closeSheets;
+$('#lCopiar').onclick = () => { const i = $('#lUrl'); i.select();
+  (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).catch(() => { if (!document.execCommand('copy')) throw 0 })
+    .then(() => toast('Link copiado'), () => toast('Selecione o link e copie')) };
+$('#lDesligar').onclick = e => { const b = e.target;
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Confirmar: quem tem o link perde o acesso'; return }
+  api('link', {desligar: true}).then(() => { closeSheets(); toast('Link desligado') }, falhou) };
+
 document.addEventListener('gesturestart', e => e.preventDefault());
 (() => { let m = document.querySelector('meta[name=viewport]'); if (!m) { m = document.createElement('meta'); m.name = 'viewport'; document.head.appendChild(m) } m.content = 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no' })();
 document.body.classList.add('compacto');
@@ -679,7 +712,10 @@ $('#rev img').src = BASE + 'capa.jpg';
 const abrir = () => { v.start(); document.body.classList.remove('compacto'); render(); carregar(); document.body.scrollIntoView({block: 'start'}) };
 $('#rev').onclick = abrir;
 // Na conversa o cartão nasce baixo (80-240 px). Aberto em tela cheia (iPhone), no painel lateral ou em tela cheia (Mac): vai direto para a revisão.
-if (innerHeight >= 600) abrir(); else carregar();
+if (window.REVISAO.pagina) document.body.classList.add('pagina');
+if (window.REVISAO.pagina || innerHeight >= 600) abrir(); else carregar();
+$('#nomeF').onsubmit = e => { e.preventDefault(); const b = $('#nomeOk'); b.disabled = true; $('#nomeE').hidden = true;
+  api('nome', {nome: $('#nomeT').value}).catch(x => { $('#nomeE').textContent = x.message; $('#nomeE').hidden = false }).finally(() => b.disabled = false) };
 $('#fechar').onclick = () => { closeSheets(); v.pause(); if (cheia()) telaCheia(false); sel = null; document.body.classList.add('compacto'); render() };
 // o que o videomaker fizer aparece sozinho (nova versão, corrigidos)
 setInterval(() => { if (!document.hidden && !document.body.classList.contains('compacto') && !document.querySelector('.scrim.open') && !marcando()) carregar() }, 30000);

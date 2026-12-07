@@ -29,8 +29,10 @@ Esta ferramenta resolve os três. O agente posta um cartão pequeno. Um toque ab
 | **Revisar quadro a quadro** | Tocar, pausar, andar um quadro (`‹ 1q`, `1q ›`), pular 2 s e mudar a velocidade. O tempo aparece como `minutos:segundos:quadro`. |
 | **Desenhar no quadro** | Traço livre, seta, retângulo e círculo, em vermelho, amarelo ou branco, com desfazer. O desenho é feito direto sobre o vídeo. |
 | **Comentar** | Cada apontamento guarda o quadro exato, o texto e o desenho. As marcas na linha do tempo levam de volta a ele. |
-| **Tipo e trecho** | Marque o assunto (Corte/ritmo, Texto/legenda, Motion, Som/música, Cor/imagem, B-roll, Outro) e, quando for um trecho, toque em **Marcar o fim**, toque ou arraste até onde ele acaba e toque em **Fim aqui**. O trecho vira uma faixa na linha do tempo. |
-| **Teclado no computador** | Espaço ou K toca, J/L pulam 2 s, ←/→ andam um quadro (Shift: 2 s), Home/End, N ou Enter comenta, M tira o som, Ctrl/⌘+Enter salva. |
+| **Tipo e trecho** | Marque o assunto (Corte/ritmo, Texto/legenda, Motion, Som/música, Cor/imagem, B-roll, Outro) e, quando for um trecho, toque em **Marcar o fim**, toque ou arraste até onde ele acaba e toque em **Fim aqui**. O trecho vira uma faixa na linha do tempo, e **▶ ver trecho** toca só aquele trecho e para no fim. |
+| **Teclado no computador** | Espaço ou K toca, J/L pulam 2 s, ←/→ andam um quadro (Shift: 2 s), Home/End, N ou Enter comenta, M tira o som, F liga a tela cheia, Ctrl/⌘+Enter salva. |
+| **Tela cheia** | O botão ao lado da velocidade esconde o cabeçalho e a lista: ficam só o vídeo, a linha do tempo e o **Comentar**. Dá para desenhar e comentar nela. Esc, F ou o mesmo botão saem. |
+| **Pular para qualquer ponto** | Ao arrastar a linha do tempo, nada é baixado até o dedo parar; aí carrega só aquele ponto. Um aviso **Carregando…** aparece no meio do vídeo se o pulo ou o play demorar mais que um instante. |
 | **Enviar com um toque** | O **Enviar** mostra um resumo e envia sozinho em 10 s. **Revisar** cancela, e **Enviar agora** não espera. Só vão os apontamentos novos e os reabertos, nunca o mesmo duas vezes. |
 | **Acompanhar as versões** | Quando o agente manda a v2, ela aparece sozinha no cartão. Cada item corrigido vem com a resposta do agente, e você **aprova** ou **reabre** com o motivo. |
 | **Aprovar o vídeo** | Quando não sobra nada em aberto, **Aprovar o vídeo** avisa o agente e limpa o cache. |
@@ -45,21 +47,24 @@ Esta ferramenta resolve os três. O agente posta um cartão pequeno. Um toque ab
 
 ![A versão 2 com as respostas do agente e os botões Aprovar e Reabrir](docs/img/04-v2.png)
 
+![Tela cheia: só o vídeo, a linha do tempo com os apontamentos e os controles](docs/img/07-tela-cheia.png)
+
 ### O que o agente recebe
 
-O agente roda `revisao ler <id>` e recebe cada apontamento com o tempo, o número do quadro, o texto, a posição do desenho e a imagem do quadro exato com o seu desenho:
+O agente roda `revisao ler <id>` e recebe cada apontamento com o tempo, o número do quadro, o texto, a posição do desenho e a imagem do quadro exato com o seu desenho. Este é um apontamento depois da v2, com a resposta do agente:
 
 ```text
-A corrigir: 3  ·  corrigidos esperando o revisor: 0  ·  aprovados: 0
+A corrigir: 0  ·  corrigidos esperando o revisor: 3  ·  aprovados: 1
 
-[a1] ENVIADO · 00:08:04 (8.19 s, quadro 196 da v1)
+[a1] CORRIGIDO · Corte/ritmo · 00:18:12 (18.50 s, quadro 444 da v2)
   Ana (enviou na v1): A borboleta entra rápido demais. Segure este plano 12 quadros a mais antes do corte.
-  Desenho: seta vermelho de (85%, 28%) apontando para (68%, 73%)
-  Desenho: círculo vermelho x 59–71%, y 68–88%
+  Videomaker (corrigiu na v2): Segurei o plano 12 quadros a mais; o corte agora cai depois que a borboleta pousa.
+  Desenho: seta vermelho de (80%, 14%) apontando para (59%, 33%)
+  Desenho: círculo vermelho x 25–61%, y 3–72%
   Imagem do quadro com o desenho: /…/big-buck-bunny-trailer/ap/a1.jpg
 ```
 
-Um apontamento com tipo e trecho aparece assim: `[a2] ENVIADO · Som/música · trecho 00:12:03 → 00:15:10 (12.12–15.40 s, quadros 303–385 da v1)`. No `--json`, cada apontamento traz também `tipo`, `fim_segundos`, `fim_tempo` e `fim_quadro`.
+Um apontamento com tipo e trecho aparece assim: `[a3] CORRIGIDO · Som/música · trecho 00:39:12 → 00:44:12 (39.50–44.50 s, quadros 948–1068 da v2)`. No `--json`, cada apontamento traz também `tipo`, `fim_segundos`, `fim_tempo` e `fim_quadro`.
 
 <p align="center"><img src="docs/img/05-imagem-do-agente.jpg" width="560" alt="O quadro em alta resolução com a seta e o círculo vermelhos, como o agente vê"><br><sub>A imagem que o agente abre: o quadro em alta resolução com o seu desenho.</sub></p>
 
@@ -86,10 +91,11 @@ sequenceDiagram
 
 **Sem a tag `<video>`.** O cartão toca o vídeo como imagens num `<canvas>`, e por isso o app do iPhone não consegue forçar a tela cheia:
 
-- **Quadros:** o servidor corta o vídeo em folhas de quadros em JPEG, uma folha por segundo (25 quadros de 400 px). A folha é gerada com `ffmpeg` na primeira vez que alguém pede, em 0,2 a 0,4 s, e fica guardada.
+- **Quadros:** quando chega uma versão, o servidor corta o vídeo inteiro em folhas de quadros em JPEG numa passada só do `ffmpeg`, uma folha por segundo (25 quadros de 400 px). Leva uns 10 s para um vídeo de 3 minutos, e assim nenhum pulo espera o `ffmpeg`.
+- **Downloads:** o cartão baixa só a folha do ponto atual e, tocando, até 2 folhas à frente, a mais próxima primeiro. Ao arrastar, nada é baixado até parar, e as folhas que ficaram para trás são canceladas.
 - **Som:** o áudio é um arquivo AAC separado. A imagem espera o som começar e depois segue o relógio dele, para os dois ficarem sincronizados.
 - **Pausa:** o quadro pausado é trocado pelo quadro exato em alta resolução (1280×720).
-- **Tamanho:** tocar um vídeo de 1 minuto em 720p baixa uns 12 MB de folhas e 1 MB de áudio. Só é gerado o que alguém assiste.
+- **Tamanho:** tocar um vídeo de 1 minuto em 720p baixa uns 12 MB de folhas e 1 MB de áudio. Só é baixado o que alguém assiste.
 - **O cartão na conversa tem 400 bytes.** Ele carrega a tela do servidor. Antes do toque, baixa só a imagem da capa.
 - **Tamanho do cartão:** na conversa, ele mostra a capa. Quando abre com 600 px de altura ou mais (tela cheia no celular, painel lateral ou tela cheia no computador), vai direto para a revisão.
 
@@ -168,6 +174,8 @@ Cada revisão é uma pasta, `REVISAO_DADOS/<id>/`, com `revisao.json` (o estado)
 - A interface e as mensagens do comando estão em português do Brasil.
 - O cartão não consegue fechar a tela cheia nem o painel lateral do OpenBot. Depois do **Enviar**, ele volta para a capa.
 - No computador, o OpenBot desenha os botões dele no canto de cima à direita do cartão. O cartão deixa esse canto livre.
+- Quando o OpenBot não deixa o cartão usar a tela cheia do navegador, o botão de tela cheia ocupa o cartão inteiro.
+- Depois de um pulo, o play leva cerca de 1 s para começar, porque a imagem espera o som.
 - Um revisor por revisão.
 
 ## Créditos

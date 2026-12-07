@@ -4,7 +4,7 @@
 Cada revisão é uma pasta em DADOS/<id>/ com revisao.json (estado), v<n>/ (versões do vídeo) e ap/ (imagem de cada apontamento).
 O cartão só funciona com a chave da revisão no caminho: https://.../revisao/<chave>/...
 """
-import argparse, base64, contextlib, fcntl, json, os, re, secrets, shutil, subprocess, sys, threading, time, unicodedata
+import argparse, base64, contextlib, fcntl, json, os, re, secrets, shutil, subprocess, sys, tempfile, threading, time, unicodedata
 import urllib.error, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -164,13 +164,27 @@ def preparar(video, vdir):
             json.dump(m, f)
         for d in ('q', 'quadro'):
             os.makedirs(os.path.join(vdir, d))
+        folhas(vdir, m)
         return m
     except BaseException:
         shutil.rmtree(vdir, ignore_errors=True)
         raise
 
 
-_gerando = threading.Lock()
+def folhas(vdir, m):
+    """Todas as folhas de uma vez, numa passada só pelo vídeo: pular para qualquer ponto não espera o ffmpeg."""
+    tmp = tempfile.mkdtemp(dir=vdir)
+    try:
+        ffmpeg('-i', os.path.join(vdir, 'fonte.mp4'), '-vf', f"scale={m['fw']}:{m['fh']},tile={m['cols']}x{m['per'] // m['cols']}",
+               '-q:v', '8', '-start_number', '0', os.path.join(tmp, '%04d.jpg'))
+        for f in os.listdir(tmp):
+            os.chmod(os.path.join(tmp, f), 0o644)
+            os.replace(os.path.join(tmp, f), os.path.join(vdir, 'q', f))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+_gerando = threading.BoundedSemaphore(3)  # quadros pedidos na hora: no máximo 3 ffmpeg ao mesmo tempo
 
 
 def gerar(vdir, m, dst, primeiro, *args):
@@ -179,8 +193,11 @@ def gerar(vdir, m, dst, primeiro, *args):
         return
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     tmp = f'{dst}.{os.getpid()}.{threading.get_ident()}.jpg'
-    subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-ss', f"{primeiro / m['fps']:.6f}", '-i', os.path.join(vdir, 'fonte.mp4'),
-                    *args, '-frames:v', '1', tmp], timeout=60, capture_output=True)
+    with _gerando:
+        if os.path.exists(dst):
+            return
+        subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-ss', f"{primeiro / m['fps']:.6f}", '-i', os.path.join(vdir, 'fonte.mp4'),
+                        *args, '-frames:v', '1', tmp], timeout=60, capture_output=True)
     if os.path.exists(tmp):
         os.chmod(tmp, 0o644)
         os.replace(tmp, dst)
@@ -386,7 +403,7 @@ ACOES = {'salvar': a_salvar, 'apagar': a_apagar, 'enviar': a_enviar, 'aprovar': 
 def estado(r):
     campos = ('id', 'v', 't', 't2', 'cat', 'texto', 'autor', 'strokes', 'status', 'nota', 'reaberto', 'atualizado')
     return {'titulo': r['titulo'], 'agente': r['agente_nome'], 'revisor': r['revisor'], 'status': r['status'],
-            'aprovada_em': r.get('aprovada_em'), 'versoes': [{'n': v['n'], 'meta': v['meta']} for v in r['versoes']],
+            'aprovada_em': r.get('aprovada_em'), 'versoes': [{'n': v['n'], 'meta': v['meta'], 'nota': v.get('nota')} for v in r['versoes']],
             'apontamentos': [{k: c.get(k) for k in campos} for c in r['apontamentos']]}
 
 

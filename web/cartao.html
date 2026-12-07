@@ -6,15 +6,19 @@
 <meta name="theme-color" content="#0f1115">
 <title>Revisão de vídeo</title>
 <style>
-:root{--bg:#0f1115;--panel:var(--card,#171a21);--panel2:#1d212a;--line:var(--border,#2a303c);--tx:var(--foreground,#e8eaf0);--mut:var(--muted-foreground,#8b93a7);--ac:#4f8cff;--red:#ff4d5e;--amb:#ffb020;--grn:#2ecc71;
+:root{--bg:#0f1115;--panel:#171a21;--panel2:#1f2430;--sunk:#0a0c10;--line:#262c38;--tx:#eceef3;--mut:#8b93a7;--mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;--ac:#4f8cff;--red:#ff4d5e;--amb:#ffb020;--grn:#2ecc71;
   --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html:has(body:not(.compacto)){background:var(--bg)}
 html,body{margin:0;background:transparent;color:var(--tx);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-user-select:none;user-select:none}
 .mut{color:var(--mut)}
-header{display:flex;align-items:center;gap:10px;padding:calc(8px + var(--st)) calc(12px + var(--sr)) 8px calc(12px + var(--sl));background:rgba(15,17,21,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
-.ttl{flex:1;min-width:0}.ttl b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ttl small{color:var(--mut)}
+header{display:flex;align-items:center;gap:10px;padding:calc(10px + var(--st)) calc(12px + var(--sr)) 10px calc(12px + var(--sl));background:rgba(15,17,21,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.ttl{flex:1;min-width:0}.ttl b{display:block;font-size:17px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ttl small{color:var(--mut);display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden}
+.pill{padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--panel2);color:var(--mut)}
+.pill.amb{background:rgba(255,176,32,.15);color:var(--amb)}.pill.azul{background:rgba(79,140,255,.16);color:var(--ac)}.pill.grn{background:rgba(46,204,113,.16);color:var(--grn)}
+.vnota{margin:0 0 10px;font-size:13px;color:var(--mut)}.vnota b{color:var(--tx);font-weight:600}
 .seg{display:flex;background:var(--panel2);border-radius:9px;padding:2px}
 .seg button{padding:6px 11px;border-radius:7px;color:var(--mut);font-weight:600;font-size:14px}
 .seg button.on{background:var(--line);color:var(--tx)}.seg button:disabled{opacity:.35}
@@ -24,23 +28,26 @@ header{display:flex;align-items:center;gap:10px;padding:calc(8px + var(--st)) ca
 .badge{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#fff;color:var(--ac);font-size:12px;display:inline-grid;place-items:center}
 main{display:grid;grid-template-columns:1fr;gap:0}
 .stage{padding:10px calc(12px + var(--sr)) 10px calc(12px + var(--sl))}
-.player{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:var(--ar,16/9);max-height:min(72vh,680px);max-width:calc(min(72vh,680px) * var(--arn,1.7778));margin:0 auto}
+.player{position:relative;background:#000;border-radius:12px;box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.35);overflow:hidden;aspect-ratio:var(--ar,16/9);max-height:min(72vh,680px);max-width:calc(min(72vh,680px) * var(--arn,1.7778));margin:0 auto}
 .player canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.player .ld{position:absolute;right:10px;bottom:8px;font-size:12px;color:#fff;background:rgba(0,0,0,.55);padding:2px 8px;border-radius:6px;display:none}
-.player.loading .ld{display:block}
+.player .ld{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1;display:none;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:rgba(0,0,0,.7);color:#fff;font-size:13px;font-weight:600;pointer-events:none}
+.player .ld::before{content:"";width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;animation:gira .8s linear infinite}
+/* só aparece se demorar mais que um instante, para não piscar a cada pulo */
+.player.loading .ld{display:flex;animation:surge .2s .3s both}.player.loading .big span{opacity:0}
+@keyframes gira{to{transform:rotate(1turn)}}@keyframes surge{from{opacity:0}}
 .player svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .player .big{position:absolute;inset:0;display:grid;place-items:center}
 .player .big span{width:64px;height:64px;border-radius:50%;background:rgba(0,0,0,.55);display:grid;place-items:center;font-size:26px}
 .player.playing .big span{opacity:0}
 .tl{position:relative;height:38px;margin:6px 0 0;touch-action:none;cursor:pointer}
-.track{position:absolute;left:0;right:0;top:22px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
-.prog{position:absolute;left:0;top:0;bottom:0;background:var(--ac)}
-.head{position:absolute;top:16px;width:4px;height:18px;margin-left:-2px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.4)}
+.track{position:absolute;left:0;right:0;top:21px;height:8px;border-radius:4px;background:var(--panel2);overflow:hidden}
+.prog{position:absolute;left:0;top:0;bottom:0;background:rgba(255,255,255,.22)}
+.head{position:absolute;top:15px;width:3px;height:20px;margin-left:-1.5px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.45)}
 .mk{position:absolute;top:0;width:22px;height:20px;margin-left:-11px;display:grid;place-items:center}
 .mk i{width:12px;height:12px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--amb);box-shadow:0 0 0 2px var(--bg)}
 .mk.enviado i{background:var(--ac)}.mk.corrigido i{background:#b07cff}.mk.aprovado i{background:var(--grn)}.mk.reaberto i{background:var(--red)}
 .mk.sel i{transform:rotate(-45deg) scale(1.35)}
-.band{position:absolute;top:20px;height:10px;border-radius:3px;opacity:.55;pointer-events:none;background:var(--amb)}
+.band{position:absolute;top:21px;height:8px;border-radius:4px;opacity:.7;pointer-events:none;background:var(--amb)}
 .band.enviado{background:var(--ac)}.band.corrigido{background:#b07cff}.band.aprovado{background:var(--grn)}.band.reaberto{background:var(--red)}
 .band.tmp{display:none;background:var(--red);opacity:.75}body.marcando .band.tmp{display:block}
 .markbar{display:none;align-items:center;gap:8px;margin-top:8px;padding:8px;border-radius:12px;background:var(--panel);border:1px solid var(--red)}
@@ -51,26 +58,32 @@ body.marcando .markbar{display:flex}body.marcando #add,body.marcando #cv,body.ma
 .cats{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .cat{padding:6px 10px;border-radius:999px;background:var(--panel2);font-size:13px;font-weight:600;color:var(--mut)}.cat.on{background:var(--ac);color:#fff}
 .kind{font-size:12px;color:var(--mut);margin-bottom:2px}.kind b{color:var(--tx);font-weight:600}
+.vt{margin-left:6px;padding:2px 8px;border-radius:999px;background:var(--panel2);color:var(--tx);font-size:12px;font-weight:600}.vt.on{background:var(--ac);color:#fff}
 .ctl{display:flex;align-items:center;gap:4px;margin-top:2px}
-.ctl .ib{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--mut)}
-.ctl .ib:active{background:var(--panel2)}
-.ctl .play{color:var(--tx);font-size:20px}
-.tc{font-variant-numeric:tabular-nums;font-weight:700;font-size:15px;margin-left:auto}
+.ctl .ib{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;font-size:13px;font-weight:600;color:#b9c0cf}
+.ctl .ib:active,.ctl .ib:hover{background:var(--panel2);color:var(--tx)}
+.ctl .play{width:44px;height:44px;border-radius:50%;background:var(--tx);color:var(--bg);font-size:15px;margin:0 4px}.ctl .play:hover{background:#fff;color:var(--bg)}
+.tc{font-family:var(--mono);font-variant-numeric:tabular-nums;font-weight:600;font-size:14px;margin-left:auto}
 .tc small{color:var(--mut);font-weight:500}
-.spd{min-width:44px;height:32px;border-radius:8px;background:var(--panel2);font-size:13px;font-weight:700;margin-left:6px}
-.add{width:100%;margin-top:8px;min-height:48px;font-size:16px}
+.spd{min-width:44px;height:30px;border-radius:999px;background:var(--panel2);font-family:var(--mono);font-size:12px;font-weight:600;margin-left:8px}
+.add{width:100%;margin-top:10px;min-height:46px;font-size:15px;border-radius:12px}
 .list{padding:4px calc(12px + var(--sr)) calc(24px + var(--sb)) calc(12px + var(--sl))}
 .lh{display:flex;align-items:baseline;gap:8px;margin:10px 2px}
-.lh h2{font-size:17px;margin:0}
+.lh h2{font-size:15px;margin:0;letter-spacing:.01em}
 .empty{padding:28px 16px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:12px}
-.card{display:flex;gap:12px;padding:10px;border-radius:12px;background:var(--panel);margin-bottom:8px;border:1px solid transparent}
-.card.sel{border-color:var(--ac)}
-.thumb{position:relative;flex:0 0 118px;height:66px;border-radius:8px;overflow:hidden;background:#000;padding:0}
+.card{display:flex;gap:12px;padding:12px 8px;border-bottom:1px solid var(--line);border-radius:0;transition:background .15s}
+.card:hover{background:rgba(255,255,255,.02)}.card.sel{background:rgba(79,140,255,.08);border-radius:10px;border-bottom-color:transparent}
+.thumb{position:relative;flex:0 0 104px;height:58px;border-radius:7px;overflow:hidden;background:#000;padding:0;box-shadow:0 0 0 1px var(--line)}
+.top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px}
+.tchip{padding:0 7px;border-radius:6px;font-family:var(--mono);font-size:12px;line-height:22px;font-weight:600;background:rgba(255,176,32,.14);color:var(--amb)}
+.tchip.enviado{background:rgba(79,140,255,.16);color:var(--ac)}.tchip.corrigido{background:rgba(176,124,255,.16);color:#b07cff}.tchip.aprovado{background:rgba(46,204,113,.14);color:var(--grn)}.tchip.reaberto{background:rgba(255,77,94,.14);color:var(--red)}
+.card.now .tchip{background:var(--ac);color:#fff}
+.kd{font-size:12px;font-weight:600;color:var(--mut)}
 .thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .thumb svg{position:absolute;inset:0;width:100%;height:100%}
 .thumb .t{position:absolute;left:4px;bottom:4px;padding:1px 5px;border-radius:5px;background:rgba(0,0,0,.75);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
 .body{flex:1;min-width:0}
-.body p{margin:0 0 4px;word-wrap:break-word}
+.body p{margin:0 0 4px;word-wrap:break-word;line-height:1.45}
 .meta{font-size:12px;color:var(--mut);display:flex;gap:6px;align-items:center;white-space:nowrap}.meta .chip{overflow:hidden;text-overflow:ellipsis}
 .chip{padding:1px 7px;border-radius:6px;font-weight:700;font-size:11px}
 .chip.rascunho{background:rgba(255,176,32,.14);color:var(--amb)}.chip.enviado{background:rgba(79,140,255,.16);color:var(--ac)}
@@ -135,20 +148,39 @@ body.compacto #rev{display:block}
 @media (orientation:landscape) and (max-height:500px){
   main{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
 }
+/* tela cheia: só o vídeo e os controles, ocupando o cartão inteiro (ou a tela, quando o navegador deixa) */
+.fs svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.fs .out,body.cheia .fs .in{display:none}body.cheia .fs .out{display:block}
+html:has(body.cheia),body.cheia{overflow:hidden}
+body.cheia header,body.cheia .list,body.cheia .vnota,body.cheia .hint,body.cheia #add .em{display:none}
+body.cheia .stage{--h:calc(100dvh - 104px - var(--st) - var(--sb));position:fixed;inset:0;z-index:20;background:#000;overflow-y:auto;overscroll-behavior:contain;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;align-content:safe center;column-gap:8px;
+  --w:max(calc(var(--h) * var(--arn,1.7778)),640px);
+  padding:calc(6px + var(--st)) max(calc(10px + var(--sr)),calc((100% - var(--w)) / 2)) calc(6px + var(--sb)) max(calc(10px + var(--sl)),calc((100% - var(--w)) / 2))}
+body.cheia .stage>*{grid-column:1/-1}
+body.cheia .player{grid-row:1;width:100%;max-height:var(--h);max-width:calc(var(--h) * var(--arn,1.7778));border-radius:0;box-shadow:none}
+body.cheia.compondo #player::after{border-radius:0}
+body.cheia .tl{grid-row:2}
+body.cheia .ctl{grid-row:3;grid-column:1;margin-right:0}
+body.cheia #add{grid-row:3;grid-column:2;width:auto;margin:0;min-height:44px;padding:0 14px}
+body.cheia .markbar{grid-row:4}body.cheia .toast{grid-row:5}body.cheia #compS{grid-row:6}body.cheia #sendS{grid-row:7}
+@media (max-width:560px){body.cheia .ctl{grid-column:1/-1}body.cheia #add{grid-column:1/-1;grid-row:4;width:100%;margin-top:8px}}
+@media (max-width:440px){.ctl .ib{width:38px}.ctl .fs{width:34px}}
 </style>
 </head>
 <body>
 <button id="rev"><img alt=""><span class="grad"></span><span class="cta"><i></i>Fazer revisão</span><span class="info"><b id="revT"></b><small id="revInfo"></small></span></button>
 <header>
   <button class="btn" id="fechar" aria-label="Fechar a revisão">✕</button>
-  <div class="ttl"><b id="tit"></b><small><span id="ag"></span> · <span id="dur">—</span></small></div>
+  <div class="ttl"><b id="tit"></b><small><span id="pill" class="pill"></span><span id="ag"></span> · <span id="dur">—</span></small></div>
   <div class="seg" id="vers"></div>
   <button class="btn pri" id="send" disabled>Enviar <span class="badge" id="nsend">0</span></button>
 </header>
 <main>
   <section class="stage">
+    <p class="vnota" id="vnota" hidden></p>
     <div class="player" id="player">
-      <canvas id="v" width="1280" height="720"></canvas><span class="ld">carregando…</span>
+      <canvas id="v" width="1280" height="720"></canvas><span class="ld">Carregando…</span>
       <svg id="ov" viewBox="0 0 1 1" preserveAspectRatio="none"></svg>
       <canvas id="cv" width="960" height="540"></canvas>
       <button class="big" id="bigplay" aria-label="Tocar"><span>▶</span></button>
@@ -162,10 +194,11 @@ body.compacto #rev{display:block}
       <button class="ib" id="f2" title="Avançar 2 s (Shift+→)">+2s</button>
       <div class="tc" id="tc">00:00:00</div>
       <button class="spd" id="spd">1×</button>
+      <button class="ib fs" id="fs" title="Tela cheia (F)" aria-label="Tela cheia"><svg class="in" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><svg class="out" viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
     </div>
     <div class="markbar"><button class="btn" id="mCancel">Cancelar</button><b id="mTc"></b><button class="btn pri" id="mOk">Fim aqui</button></div>
-    <button class="btn pri add" id="add">＋ Comentar em <span id="addtc">00:00:00</span></button>
-    <div class="hint">Espaço ou K toca · J/L ±2 s · ←/→ quadro (Shift ±2 s) · N comenta · M som</div>
+    <button class="btn pri add" id="add">＋ Comentar<span class="em"> em <span id="addtc">00:00:00</span></span></button>
+    <div class="hint">Espaço ou K toca · J/L ±2 s · ←/→ quadro (Shift ±2 s) · N comenta · M som · F tela cheia</div>
     <div class="toast" id="toast"></div>
 <div class="scrim" id="compS"><div class="sheet">
   <div class="sbar"><button class="btn" id="cCancel">Cancelar</button><b id="cTc"></b><button class="btn pri" id="cSave">Salvar</button></div>
@@ -261,20 +294,25 @@ function Player(cnv) {
   let base = '', M = null, t = 0, playing = false, rate = 1, c0 = 0, t0 = 0, audioOk = false, waiting = false, hd = null, hdF = -1, hdTimer = 0;
   const ev = n => P.dispatchEvent(new Event(n));
   const frameAt = x => Math.max(0, Math.min(M.frames - 1, Math.floor(x * M.fps + 1e-6)));
-  function sheet(i) {
+  // Cada folha tem 1 s de quadros (~250 KB). Só se baixa a folha do ponto atual e, tocando, até 2 à frente;
+  // ao arrastar a linha do tempo nada é pedido até o dedo parar, e o que ficou para trás é cancelado.
+  function sheet(i, pedir = true) {
     if (i < 0 || i >= M.sheets) return null;
     let s = sheets.get(i);
-    if (!s) { s = new Image(); s.crossOrigin = 'anonymous'; s.onload = () => { s.ok = true; if (!playing && sheets.get(i) === s) draw() }; s.src = base + 'q/' + String(i).padStart(4, '0') + '.jpg'; sheets.set(i, s) }
+    if (!s && pedir) { s = new Image(); s.crossOrigin = 'anonymous'; s.onload = () => { s.ok = true; if (!playing && sheets.get(i) === s) draw() };
+      s.onerror = () => setTimeout(() => sheets.get(i) === s && sheets.delete(i), 1000);
+      s.src = base + 'q/' + String(i).padStart(4, '0') + '.jpg'; sheets.set(i, s) }
     return s;
   }
+  function drop(k) { const s = sheets.get(k); sheets.delete(k); if (s && !s.ok) s.src = '' }
   function draw() {
     const f = frameAt(t), si = Math.floor(f / M.per);
-    for (let k = si; k < si + 6; k++) sheet(k);
-    for (const k of [...sheets.keys()]) if (k < si - 2 || k > si + 10) sheets.delete(k);
+    for (const k of [...sheets.keys()]) if (k < si - 2 || k > si + 10) drop(k);
+    if (playing) for (let k = si, n = 0; k < si + 6 && n < 2; k++) { const s = sheet(k); if (s && !s.ok) n++ }
     if (hd && hdF === f) { cx.drawImage(hd, 0, 0, cnv.width, cnv.height); box.classList.remove('loading'); return true }
-    const s = sheet(si);
-    box.classList.toggle('loading', !s.ok);
-    if (!s.ok) return false;
+    const s = sheet(si, playing);
+    box.classList.toggle('loading', !s || !s.ok || (playing && hold)); // hold: esperando o som começar
+    if (!s || !s.ok) return false;
     const k = f % M.per;
     cx.drawImage(s, (k % M.cols) * M.fw, Math.floor(k / M.cols) * M.fh, M.fw, M.fh, 0, 0, cnv.width, cnv.height);
     return true;
@@ -282,7 +320,8 @@ function Player(cnv) {
   function wantHD() {
     clearTimeout(hdTimer);
     hdTimer = setTimeout(() => { const f = frameAt(t), b = base, im = new Image(); im.crossOrigin = 'anonymous';
-      im.onload = () => { if (!playing && b === base && frameAt(t) === f) { hd = im; hdF = f; draw() } }; im.src = base + 'quadro/' + f + '.jpg' }, 250);
+      sheet(Math.floor(f / M.per)); // a folha deste ponto já vem, para o play sair na hora
+      im.onload = () => { if (!playing && b === base && frameAt(t) === f) { hd = im; hdF = f; draw() } }; im.src = base + 'quadro/' + f + '.jpg' }, 120);
   }
   // O áudio é o relógio. No play, a imagem fica parada até o som começar de fato (o iPhone demora a ligar o áudio).
   let aT = -1, aP = 0, hold = false, holdAt = 0;
@@ -324,7 +363,7 @@ function Player(cnv) {
   let started = false; // só baixa áudio e quadros depois de abrir a revisão
   function init() {
     if (M.audio) { audio.preload = 'auto'; audio.src = base + 'audio.m4a'; audio.load() } else audio.removeAttribute('src');
-    for (let k = 0; k < 10; k++) sheet(Math.floor(frameAt(t) / M.per) + k);
+    for (let k = 0; k < 2; k++) sheet(Math.floor(frameAt(t) / M.per) + k);
     draw(); wantHD();
   }
   P.start = () => { if (started) return; started = true; if (M) init() };
@@ -344,16 +383,35 @@ function tick() {
   $('#tc').innerHTML = `${tc(t)} <small>/ ${d ? tc(d).slice(0, 5) : '—'}</small>`; $('#addtc').textContent = tc(t);
   const here = !v.paused ? null : visible().find(c => c.v === S.view && fr(c.t) === fr(t) && c.strokes.length);
   $('#ov').innerHTML = here ? svgStrokes(here.strokes) : '';
+  for (const el of document.querySelectorAll('.card')) { const c = byId(el.dataset.id), f = fr(t);
+    el.classList.toggle('now', !!c && (f === fr(c.t) || (c.t2 != null && t >= c.t && t <= c.t2))) }
   if (marcando()) { const t0 = +$('#compS').dataset.t, a = Math.min(t0, t), b = Math.max(t0, t);
     $('#mTc').textContent = `${tc(t0)} → ${tc(t)}`; $('#mBand').style.left = (d ? a / d * 100 : 0) + '%'; $('#mBand').style.width = (d ? (b - a) / d * 100 : 0) + '%' }
   if (!v.paused) requestAnimationFrame(tick);
 }
 function setPlaying() { const p = !v.paused; $('#pp').textContent = p ? '❚❚' : '▶'; $('#player').classList.toggle('playing', p); if (p) requestAnimationFrame(tick) }
-v.addEventListener('play', setPlaying); v.addEventListener('pause', () => { setPlaying(); tick() });
-v.addEventListener('seeked', tick); v.addEventListener('timeupdate', () => v.paused && tick());
+let trecho = null; // apontamento cujo trecho está tocando: para sozinho no fim
+const pararTrecho = () => { if (trecho) { trecho = null; render() } };
+v.addEventListener('play', setPlaying); v.addEventListener('pause', () => { setPlaying(); pararTrecho(); tick() });
+v.addEventListener('seeked', () => { pararTrecho(); tick() });
+v.addEventListener('timeupdate', () => { if (trecho && v.currentTime >= trecho.t2) { const c = trecho; v.pause(); seekFrame(fr(c.t2)) } v.paused && tick() });
+function verTrecho(c) {
+  if (trecho && trecho.id === c.id) return v.pause();
+  sel = c.id; seekFrame(fr(c.t)); trecho = c; v.play(); render();
+}
 v.addEventListener('loadedmetadata', () => { $('#dur').textContent = tc(v.duration).slice(0, 5); render() });
 const toggle = () => v.paused ? v.play() : v.pause();
 $('#pp').onclick = toggle; $('#bigplay').onclick = toggle;
+// Tela cheia de verdade quando o navegador deixa (computador); senão o vídeo ocupa o cartão inteiro.
+const cheia = () => document.body.classList.contains('cheia');
+function telaCheia(on) {
+  document.body.classList.toggle('cheia', on);
+  $('#fs').title = on ? 'Sair da tela cheia (F ou Esc)' : 'Tela cheia (F)';
+  if (on && document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+  if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+$('#fs').onclick = () => telaCheia(!cheia());
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && cheia()) telaCheia(false) });
 $('#b1').onclick = () => seekFrame(fr(v.currentTime) - 1); $('#f1').onclick = () => seekFrame(fr(v.currentTime) + 1);
 $('#b2').onclick = () => seekFrame(fr(v.currentTime) - 2 * FPS); $('#f2').onclick = () => seekFrame(fr(v.currentTime) + 2 * FPS);
 $('#spd').onclick = e => { const r = [1, 1.5, 2, .5], n = r[(r.indexOf(v.playbackRate) + 1) % r.length]; v.playbackRate = n; e.target.textContent = n.toString().replace('.', ',') + '×' };
@@ -383,7 +441,9 @@ document.addEventListener('keydown', e => {
   else if (k === 'Home') { ok(); seekFrame(0) }
   else if (k === 'End') { ok(); seekFrame(Math.round((v.duration || 0) * FPS)) }
   else if (k === 'm') { ok(); v.muted = !v.muted; toast(v.muted ? 'Som desligado (M liga)' : 'Som ligado') }
+  else if (k === 'f') { ok(); telaCheia(!cheia()) }
   else if (marcando()) { if (k === 'Enter') { ok(); $('#mOk').click() } else if (k === 'Escape') { ok(); $('#mCancel').click() } }
+  else if (k === 'Escape' && cheia()) { ok(); telaCheia(false) }
   else if ((k === 'n' || k === 'c' || k === 'Enter') && podeComentar()) { ok(); openComposer() }
 });
 
@@ -394,6 +454,10 @@ function render() {
   $('#revT').textContent = $('#tit').textContent = S.titulo; $('#ag').textContent = S.agente;
   $('#revInfo').textContent = [S.agente, last() > 1 ? 'v' + last() : '', d ? tc(d).slice(0, 5) : '', fechada() ? 'aprovado' : S.list.length ? `${S.list.length} apontamento${S.list.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
   document.body.classList.toggle('fechada', fechada());
+  const pl = fechada() ? ['grn', '✓ Aprovado'] : S.list.some(c => c.status === 'corrigido') ? ['amb', 'Para revisar'] : S.list.some(c => c.status === 'enviado') ? ['azul', 'Com o ' + S.agente] : ['', 'Em revisão'];
+  $('#pill').className = 'pill ' + pl[0]; $('#pill').textContent = pl[1];
+  const vn = S.versoes.find(x => x.n === S.view);
+  $('#vnota').hidden = !(vn && vn.nota); $('#vnota').innerHTML = vn && vn.nota ? `<b>O que mudou na v${vn.n}:</b> ${esc(vn.nota)}` : '';
   $('#add').style.display = podeComentar() ? '' : 'none';
   $('#nsend').textContent = n; $('#send').disabled = !n;
   $('#vers').innerHTML = S.versoes.map(x => `<button data-v="${x.n}" class="${x.n === S.view ? 'on' : ''}">v${x.n}</button>`).join('');
@@ -404,9 +468,9 @@ function render() {
     : S.versoes.length && ultimaV && !abertos ? `<div class="done ${S.list.length ? '' : 'neutro'}">${S.list.length ? '✓ Todos os apontamentos aprovados.' : 'Se o vídeo já está pronto, sem apontamentos:'}<br><button class="btn grn" id="aprV">Aprovar o vídeo</button></div>` : '';
   $('#cards').innerHTML = L.length ? L.map(c => `
     <article class="card ${c.id === sel ? 'sel' : ''}" data-id="${c.id}">
-      <button class="thumb" data-go="${c.id}"><img src="${BASE}ap/${c.id}.jpg?${c.atualizado}" alt=""><span class="t">${tc(c.t)}</span></button>
+      <button class="thumb" data-go="${c.id}"><img src="${BASE}ap/${c.id}.jpg?${c.atualizado}" alt=""></button>
       <div class="body">
-        ${c.cat || c.t2 != null ? `<div class="kind">${c.cat ? `<b>${CATS[c.cat]}</b>` : ''}${c.cat && c.t2 != null ? ' · ' : ''}${c.t2 != null ? 'trecho ' + onde(c) : ''}</div>` : ''}
+        <div class="top"><button class="tchip ${c.status}" data-go="${c.id}">${onde(c)}</button>${c.cat ? `<span class="kd">${CATS[c.cat]}</span>` : ''}${c.t2 != null ? `<button class="vt ${trecho && trecho.id === c.id ? 'on' : ''}" data-play="${c.id}">${trecho && trecho.id === c.id ? '❚❚ parar' : '▶ ver trecho'}</button>` : ''}</div>
         <p>${esc(c.texto) || '<span class="mut">(só desenho)</span>'}</p>
         <div class="meta"><span class="who">${esc(c.autor)}${last() > 1 ? ` · v${c.v}` : ''}</span><span class="chip ${c.status}">${label(c.status)}</span><span class="ic">${icons(c)}</span></div>
         ${c.nota ? `<div class="reply"><b>${esc(S.agente)}:</b> ${esc(c.nota)}</div>` : ''}
@@ -438,8 +502,9 @@ document.addEventListener('click', e => {
   const ap = e.target.closest('#aprV');
   if (ap) { if (!ap.dataset.sure) { ap.dataset.sure = 1; ap.textContent = `Confirmar e avisar o ${S.agente}`; return }
     ap.disabled = true; ap.textContent = 'Aprovando…'; return api('aprovar_video').then(() => toast('Vídeo aprovado'), e => { falhou(e); render() }) }
-  const b = e.target.closest('[data-go],[data-edit],[data-del],[data-ok],[data-reopen],.mk,.card'); if (!b) return;
+  const b = e.target.closest('[data-play],[data-go],[data-edit],[data-del],[data-ok],[data-reopen],.mk,.card'); if (!b) return;
   const d = b.dataset;
+  if (d.play) return verTrecho(byId(d.play));
   if (b.classList.contains('mk')) { focusC(d.id); const el = document.querySelector(`.card[data-id="${d.id}"]`); el && el.scrollIntoView({block: 'nearest', behavior: 'smooth'}); return }
   if (d.edit) return openComposer(byId(d.edit));
   if (d.del) { if (b.dataset.sure) api('apagar', {id: d.del}).catch(falhou); else { b.dataset.sure = 1; b.classList.add('sure'); b.textContent = 'Apagar?' } return }
@@ -554,7 +619,7 @@ const abrir = () => { v.start(); document.body.classList.remove('compacto'); ren
 $('#rev').onclick = abrir;
 // Na conversa o cartão nasce baixo (80-240 px). Aberto em tela cheia (iPhone), no painel lateral ou em tela cheia (Mac): vai direto para a revisão.
 if (innerHeight >= 600) abrir(); else carregar();
-$('#fechar').onclick = () => { closeSheets(); v.pause(); sel = null; document.body.classList.add('compacto'); render() };
+$('#fechar').onclick = () => { closeSheets(); v.pause(); if (cheia()) telaCheia(false); sel = null; document.body.classList.add('compacto'); render() };
 // o que o videomaker fizer aparece sozinho (nova versão, corrigidos)
 setInterval(() => { if (!document.hidden && !document.body.classList.contains('compacto') && !document.querySelector('.scrim.open') && !marcando()) carregar() }, 30000);
 render();

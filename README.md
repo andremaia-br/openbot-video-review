@@ -29,8 +29,10 @@ This tool fixes all three. The agent posts one small card. A tap opens a review 
 | **Review frame by frame** | Play, pause, step one frame (`‹ 1q`, `1q ›`), jump 2 s, change speed. The timecode is `minutes:seconds:frame`. |
 | **Draw on the frame** | Freehand, arrow, rectangle and circle, in red, yellow or white, with undo. You draw right on the video. |
 | **Comment** | Each note keeps the exact frame, your text and your drawing. Markers on the timeline take you back to it. |
-| **Tag and mark a stretch** | Tag a note (Cut/pacing, Text, Motion, Sound, Color, B-roll, Other) and, when it is about a stretch, tap **Mark the end**, play or scrub to where it ends and tap **End here**. The stretch shows as a band on the timeline. |
-| **Keyboard on desktop** | Space or K plays, J/L jump 2 s, ←/→ step one frame (Shift: 2 s), Home/End, N or Enter adds a note, M mutes, Ctrl/⌘+Enter saves it. |
+| **Tag and mark a stretch** | Tag a note (Cut/pacing, Text, Motion, Sound, Color, B-roll, Other) and, when it is about a stretch, tap **Mark the end**, play or scrub to where it ends and tap **End here**. The stretch shows as a band on the timeline, and **▶ ver trecho** plays just that stretch and stops at its end. |
+| **Keyboard on desktop** | Space or K plays, J/L jump 2 s, ←/→ step one frame (Shift: 2 s), Home/End, N or Enter adds a note, M mutes, F toggles fullscreen, Ctrl/⌘+Enter saves it. |
+| **Fullscreen** | The button next to the speed hides the header and the list: only the video, the timeline and **Comment** stay. You can draw and comment in it. Esc, F or the same button leaves. |
+| **Jump anywhere fast** | Scrubbing downloads nothing until your finger stops; then only that point loads. A **Carregando…** sign shows in the middle of the video if a jump or a play takes more than a moment. |
 | **Send in one tap** | **Send** shows a summary and sends by itself after 10 s. **Review** cancels, **Send now** skips the wait. Only new and reopened notes are sent, never the same note twice. |
 | **Follow the versions** | When the agent uploads v2, the card shows it by itself. Each fixed note comes with the agent's answer, and you **Approve** or **Reopen** it with a reason. |
 | **Approve the video** | When nothing is open, **Approve the video** tells the agent and clears the cache. |
@@ -45,21 +47,24 @@ This tool fixes all three. The agent posts one small card. A tap opens a review 
 
 ![Version 2 with the agent's answers and Approve / Reopen buttons](docs/img/04-v2.png)
 
+![Fullscreen: only the video, the timeline with the notes and the controls](docs/img/07-tela-cheia.png)
+
 ### What the agent receives
 
-The agent runs `revisao ler <id>` and gets every note with its time, frame number, text, drawing coordinates and an image of the exact frame with your drawing on it:
+The agent runs `revisao ler <id>` and gets every note with its time, frame number, text, drawing coordinates and an image of the exact frame with your drawing on it. This is a note after v2, with the agent's answer:
 
 ```text
-A corrigir: 3  ·  corrigidos esperando o revisor: 0  ·  aprovados: 0
+A corrigir: 0  ·  corrigidos esperando o revisor: 3  ·  aprovados: 1
 
-[a1] ENVIADO · 00:08:04 (8.19 s, quadro 196 da v1)
+[a1] CORRIGIDO · Corte/ritmo · 00:18:12 (18.50 s, quadro 444 da v2)
   Ana (enviou na v1): A borboleta entra rápido demais. Segure este plano 12 quadros a mais antes do corte.
-  Desenho: seta vermelho de (85%, 28%) apontando para (68%, 73%)
-  Desenho: círculo vermelho x 59–71%, y 68–88%
+  Videomaker (corrigiu na v2): Segurei o plano 12 quadros a mais; o corte agora cai depois que a borboleta pousa.
+  Desenho: seta vermelho de (80%, 14%) apontando para (59%, 33%)
+  Desenho: círculo vermelho x 25–61%, y 3–72%
   Imagem do quadro com o desenho: /…/big-buck-bunny-trailer/ap/a1.jpg
 ```
 
-A tagged note about a stretch reads like `[a2] ENVIADO · Som/música · trecho 00:12:03 → 00:15:10 (12.12–15.40 s, quadros 303–385 da v1)`. With `--json`, each note also has `tipo`, `fim_segundos`, `fim_tempo` and `fim_quadro`.
+A tagged note about a stretch reads like `[a3] CORRIGIDO · Som/música · trecho 00:39:12 → 00:44:12 (39.50–44.50 s, quadros 948–1068 da v2)`. With `--json`, each note also has `tipo`, `fim_segundos`, `fim_tempo` and `fim_quadro`.
 
 <p align="center"><img src="docs/img/05-imagem-do-agente.jpg" width="560" alt="The full-resolution frame with the red arrow and circle, as the agent sees it"><br><sub>The image the agent opens: the full-resolution frame with your drawing.</sub></p>
 
@@ -86,10 +91,11 @@ sequenceDiagram
 
 **No `<video>` element.** The card plays the video as images on a `<canvas>`, so the iPhone app cannot force it into fullscreen:
 
-- **Frames:** the server cuts the video into JPEG contact sheets, one sheet per second (25 frames of 400 px each). It makes a sheet with `ffmpeg` the first time someone asks for it, in 0.2 to 0.4 s, and keeps it.
+- **Frames:** when a version arrives, the server cuts the whole video into JPEG contact sheets in one `ffmpeg` pass, one sheet per second (25 frames of 400 px each). That takes about 10 s for a 3-minute video, so a jump never waits for `ffmpeg`.
+- **Downloads:** the card fetches only the sheet where you are and, while playing, up to 2 sheets ahead, nearest first. Scrubbing fetches nothing until you stop, and the sheets you passed are cancelled.
 - **Sound:** the audio is a separate AAC file. The picture waits for the sound to start and then follows its clock, so they stay in sync.
 - **Pause:** a paused frame is replaced by the exact frame in full resolution (1280×720).
-- **Size:** playing a 1-minute 720p video downloads about 12 MB of sheets and 1 MB of audio. Only what you watch is generated.
+- **Size:** playing a 1-minute 720p video downloads about 12 MB of sheets and 1 MB of audio. Only what you watch is downloaded.
 - **The card in the chat is 400 bytes.** It loads the screen from the server. Before you tap it, it downloads only the cover image.
 - **Card size:** in the chat, the card shows the cover. When it opens at 600 px or taller (fullscreen on a phone, the side panel or fullscreen on desktop), it goes straight to the review.
 
@@ -168,6 +174,8 @@ Each review is a folder, `REVISAO_DADOS/<id>/`, with `revisao.json` (state), `v<
 - The interface and the command output are in Brazilian Portuguese.
 - A card cannot close OpenBot's fullscreen or side panel. After **Send**, the card goes back to its cover.
 - On desktop, OpenBot draws its own buttons over the card's top-right corner. The card leaves that corner empty.
+- When OpenBot does not let the card use the browser's fullscreen, the fullscreen button fills the card instead.
+- After a jump, playing takes about 1 s to start, because the picture waits for the sound.
 - One reviewer per review.
 
 ## Credits

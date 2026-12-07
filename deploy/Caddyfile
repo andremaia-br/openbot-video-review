@@ -1,0 +1,6 @@
+# Publishes the server at https://example.com/revisao/ (set REVISAO_URL to the same address).
+example.com {
+	handle_path /revisao/* {
+		reverse_proxy 127.0.0.1:8095
+	}
+}

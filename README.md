@@ -1,0 +1,172 @@
+# OpenBot Video Review
+
+**Frame-accurate video review inside an [OpenBot](https://github.com/nightly-labs/openbot) chat.** Pause on a frame, draw on it, write what to change and tap **Send**. Your video agent wakes up, reads every note with an image of the exact frame and your drawing on it, uploads v2, and you approve or reopen each item. Nothing leaves the chat.
+
+[Leia em português](README.pt-BR.md)
+
+<p align="center"><img src="docs/img/00-capa-no-chat.png" width="620" alt="A review card in the chat: a cover frame of the video with a Fazer revisão button"></p>
+
+![The review screen: video with a drawn arrow and circle, timeline markers, and the list of notes](docs/img/01-revisao.png)
+
+> The interface is in Brazilian Portuguese. The screenshots use a 1-minute excerpt of *Big Buck Bunny* (see [Credits](#credits)).
+
+## Why
+
+We make videos with AI agents in OpenBot. Reviewing them in the chat was the slowest part of the job:
+
+- **Text feedback is vague.** "Around 0:23 the sky looks too bright" leaves the agent to guess the frame and the area.
+- **Video attachments are heavy.** A 2-minute export is 50 MB or more, and it is slow to open on a phone.
+- **The iPhone app plays every `<video>` in fullscreen.** A page cannot keep a video inline, so you cannot draw on it.
+
+This tool fixes all three. The agent posts one small card. A tap opens a review screen that works the same on the iPhone app, the desktop app and the web.
+
+## What you can do
+
+| | |
+|---|---|
+| **Review frame by frame** | Play, pause, step one frame (`‹ 1q`, `1q ›`), jump 2 s, change speed. The timecode is `minutes:seconds:frame`. |
+| **Draw on the frame** | Freehand, arrow, rectangle and circle, in red, yellow or white, with undo. You draw right on the video. |
+| **Comment** | Each note keeps the exact frame, your text and your drawing. Markers on the timeline take you back to it. |
+| **Send in one tap** | **Send** shows a summary and sends by itself after 10 s. **Review** cancels, **Send now** skips the wait. Only new and reopened notes are sent, never the same note twice. |
+| **Follow the versions** | When the agent uploads v2, the card shows it by itself. Each fixed note comes with the agent's answer, and you **Approve** or **Reopen** it with a reason. |
+| **Approve the video** | When nothing is open, **Approve the video** tells the agent and clears the cache. |
+
+<table><tr>
+<td width="62%"><img src="docs/img/02-desenhar.png" alt="Drawing an arrow and a circle on the paused frame, with the comment box below"><br><sub>Draw and comment on the paused frame.</sub></td>
+<td><img src="docs/img/06-celular.png" alt="The review screen on a phone"><br><sub>The same screen on a phone.</sub></td>
+</tr></table>
+
+![The send summary with a 10-second countdown](docs/img/03-enviar.png)
+
+![Version 2 with the agent's answers and Approve / Reopen buttons](docs/img/04-v2.png)
+
+### What the agent receives
+
+The agent runs `revisao ler <id>` and gets every note with its time, frame number, text, drawing coordinates and an image of the exact frame with your drawing on it:
+
+```text
+A corrigir: 3  ·  corrigidos esperando o revisor: 0  ·  aprovados: 0
+
+[a1] ENVIADO · 00:08:04 (8.19 s, quadro 196 da v1)
+  Ana (enviou na v1): A borboleta entra rápido demais. Segure este plano 12 quadros a mais antes do corte.
+  Desenho: seta vermelho de (85%, 28%) apontando para (68%, 73%)
+  Desenho: círculo vermelho x 59–71%, y 68–88%
+  Imagem do quadro com o desenho: /…/big-buck-bunny-trailer/ap/a1.jpg
+```
+
+<p align="center"><img src="docs/img/05-imagem-do-agente.jpg" width="560" alt="The full-resolution frame with the red arrow and circle, as the agent sees it"><br><sub>The image the agent opens: the full-resolution frame with your drawing.</sub></p>
+
+## How it works
+
+```mermaid
+sequenceDiagram
+    participant A as Video agent
+    participant S as revisao server
+    participant C as Card in the chat
+    participant R as Reviewer
+    A->>S: revisao nova video.mp4 --rotina ID
+    S-->>A: small HTML card
+    A->>C: openbot.html_render(card)
+    R->>C: tap the cover
+    C->>S: frames, audio, state
+    R->>C: pause, draw, comment, Send
+    C->>S: POST enviar
+    S->>A: run the agent's OpenBot routine (Local scripts)
+    A->>S: revisao ler, then revisao versao v2.mp4, revisao corrigido
+    C->>S: polls every 30 s and shows v2
+    R->>C: Approve or Reopen each note, then Approve the video
+```
+
+**No `<video>` element.** The card plays the video as images on a `<canvas>`, so the iPhone app cannot force it into fullscreen:
+
+- **Frames:** the server cuts the video into JPEG contact sheets, one sheet per second (25 frames of 400 px each). It makes a sheet with `ffmpeg` the first time someone asks for it, in 0.2 to 0.4 s, and keeps it.
+- **Sound:** the audio is a separate AAC file. The picture waits for the sound to start and then follows its clock, so they stay in sync.
+- **Pause:** a paused frame is replaced by the exact frame in full resolution (1280×720).
+- **Size:** playing a 1-minute 720p video downloads about 12 MB of sheets and 1 MB of audio. Only what you watch is generated.
+- **The card in the chat is 400 bytes.** It loads the screen from the server. Before you tap it, it downloads only the cover image.
+- **Card size:** in the chat, the card shows the cover. When it opens at 600 px or taller (fullscreen on a phone, the side panel or fullscreen on desktop), it goes straight to the review.
+
+**Waking the agent.** **Send** calls OpenBot's local automation API (`/v1/agents/<agent>/routines/<routine>/run`) with a short message. The agent's paused routine runs, reads the notes and does the work.
+
+## Requirements
+
+- OpenBot with **Local scripts** automation turned on for the video agent. The server reads the automation URL and header from `~/.config/OpenBot/automation/` of the OpenBot user.
+- Python 3 (standard library only; tested on 3.12).
+- `ffmpeg` and `ffprobe`.
+- An HTTPS address that reaches the server, for example a Caddy reverse proxy. The card runs in the chat and loads the screen from there.
+
+## Install
+
+Run these steps as the user that runs OpenBot:
+
+```bash
+git clone https://github.com/andremaia-br/openbot-video-review.git
+cd openbot-video-review
+python3 build.py                        # builds web/app.js from web/cartao.html
+sudo ln -s "$PWD/revisao.py" /usr/local/bin/revisao
+```
+
+Settings come from environment variables:
+
+| Variable | Default | What it is |
+|---|---|---|
+| `REVISAO_URL` | `http://127.0.0.1:8095/` | The public HTTPS address of the server, with a trailing `/`, as the card will load it |
+| `REVISAO_DADOS` | `~/revisao-dados` | Where reviews are stored |
+| `REVISAO_AUTOMACAO` | `~/.config/OpenBot/automation` | OpenBot's automation folder (`url` and `headers`) |
+| `REVISAO_REVISOR` | `Revisor` | The reviewer's name shown on notes |
+
+Set the same values for the server and for the agents that run the `revisao` command.
+
+**Server:** [`deploy/revisao-video.service`](deploy/revisao-video.service) is a systemd unit that runs it on `127.0.0.1:8095`, restarts it if it stops and lets it write only to the data folder. [`deploy/Caddyfile`](deploy/Caddyfile) publishes it under `/revisao/`.
+
+## Set up a video agent
+
+1. In the agent's chat, create a **paused** OpenBot routine (`active: false`) with an instruction such as:
+
+   > A video review notice arrived (the text is in the payload). Run `revisao ler <id>` and open the images it lists. Fix the video. Then run `revisao versao <id> NEW.mp4`, run `revisao corrigido <id> <note> "what changed"` for each note, and post the card (`revisao cartao <id>`) with `openbot.html_render` where the notice says.
+
+2. Copy [`docs/GUIA-DO-AGENTE.md`](docs/GUIA-DO-AGENTE.md) to a folder the agent reads, and add to its instructions: *"A video for review always goes as a review card (`revisao nova`), never as an attachment."*
+3. For each video:
+
+   ```bash
+   revisao nova video.mp4 --titulo "Trailer" --agente AGENT_ID --nome "Videomaker" \
+     --rotina ROUTINE_ID --onde "channel #trailer"
+   ```
+
+   The command prints the card's HTML. The agent posts it with `openbot.html_render` in the chat or channel named in `--onde`.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `revisao nova VIDEO --titulo T --agente ID --nome N --rotina ID --onde WHERE` | Creates a review and prints the card |
+| `revisao cartao ID` | Prints the card again |
+| `revisao ler ID [--json]` | Lists the notes sent: time, text, drawing and image |
+| `revisao versao ID VIDEO [--nota TEXT]` | Uploads the next version (v2, v3…) |
+| `revisao corrigido ID NOTE "what changed" [--tempo SEC]` | Marks a note as fixed |
+| `revisao ajustar ID [--rotina] [--onde] [--titulo] [--nome] [--revisor]` | Changes a review's details |
+| `revisao lista [--agente ID]` | Lists reviews |
+| `revisao servir HOST PORT` | Runs the server |
+
+Each review is a folder, `REVISAO_DADOS/<id>/`, with `revisao.json` (state), `v<n>/` (light copy of each version, audio, cover and cached frames) and `ap/` (the image of each note).
+
+## Security
+
+- Each review has a random key (24 bytes) in its address. Anyone with the link can open and annotate that review, so keep the link inside OpenBot.
+- The server listens only on `127.0.0.1`. The reverse proxy publishes it.
+- The server never logs the key, and the systemd unit lets it write only to the data folder.
+
+## Limits
+
+- The interface and the command output are in Brazilian Portuguese.
+- A card cannot close OpenBot's fullscreen or side panel. After **Send**, the card goes back to its cover.
+- On desktop, OpenBot draws its own buttons over the card's top-right corner. The card leaves that corner empty.
+- One reviewer per review.
+
+## Credits
+
+The screenshots use an excerpt of *Big Buck Bunny*, © 2008 Blender Foundation, [www.bigbuckbunny.org](https://www.bigbuckbunny.org), under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The color of the v2 shown in the screenshots was changed for the demo.
+
+## License
+
+[MIT](LICENSE)

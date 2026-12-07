@@ -1,0 +1,21 @@
+# Copy to /etc/systemd/system/, adjust User, paths and REVISAO_URL, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now revisao-video
+[Unit]
+Description=OpenBot Video Review server
+After=network.target
+
+[Service]
+User=openbot
+Environment=REVISAO_URL=https://example.com/revisao/
+Environment=REVISAO_DADOS=/var/lib/openbot/revisao-dados
+ExecStart=/usr/bin/python3 -I /opt/openbot-video-review/revisao.py servir 127.0.0.1 8095
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/openbot/revisao-dados
+
+[Install]
+WantedBy=multi-user.target

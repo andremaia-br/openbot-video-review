@@ -4,6 +4,8 @@
 
 [Leia em português](README.pt-BR.md)
 
+For images, see the sibling project [OpenBot Image Review](https://github.com/andremaia-br/openbot-image-review).
+
 <p align="center"><img src="docs/img/00-capa-no-chat.png" width="620" alt="A review card in the chat: a cover frame of the video with a Fazer revisão button"></p>
 
 ![The review screen: video with a drawn arrow and circle, timeline markers, and the list of notes](docs/img/01-revisao.png)

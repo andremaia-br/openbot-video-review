@@ -4,6 +4,8 @@
 
 [Read in English](README.md)
 
+Para imagens, veja o projeto irmão [OpenBot Image Review](https://github.com/andremaia-br/openbot-image-review).
+
 <p align="center"><img src="docs/img/00-capa-no-chat.png" width="620" alt="Cartão de revisão na conversa: a capa do vídeo com o botão Fazer revisão"></p>
 
 ![A tela de revisão: vídeo com seta e círculo desenhados, marcas na linha do tempo e a lista de apontamentos](docs/img/01-revisao.png)

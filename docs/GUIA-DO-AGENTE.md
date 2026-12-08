@@ -21,9 +21,14 @@ Passe o ID da rotina em `--rotina` ao criar cada revisão, ou depois com `revisa
 | `revisao link ID [--novo] [--desligar]` | Imprime o link público, para quem é de fora do OpenBot comentar e enviar. `--novo` troca o link; `--desligar` corta o acesso |
 | `revisao ler ID` (ou `--json`) | Lista os apontamentos enviados: tempo, texto, desenho, caminho da imagem e dos arquivos anexados |
 | `revisao versao ID VIDEO [--nota "..."]` | Manda a nova versão (v2, v3…). O cartão já postado passa a mostrar essa versão |
+| `revisao leve ID N --de VIDEO` | Só para versão antiga, de antes do "Assistir": prepara o vídeo dela. `nova` e `versao` já fazem isso sozinhos |
 | `revisao corrigido ID AP "o que mudou" [--tempo SEG]` | Marca um apontamento como corrigido. Use `--tempo` se o ponto mudou de lugar na versão nova |
 | `revisao ajustar ID [--rotina] [--onde] [--titulo] [--nome] [--revisor]` | Muda os dados da revisão |
 | `revisao lista [--agente SEU_ID]` | Lista as revisões |
+
+## Assistir vídeo
+
+O cartão tem dois botões: "Assistir vídeo" (o arquivo inteiro, no player do aparelho, tocando enquanto baixa) e "Revisar vídeo". `nova` e `versao` guardam o seu arquivo como está (só reempacotado) e, se ele passar de 3,5 Mbps, fazem em segundo plano uma versão leve em HEVC; o cartão mostra "Otimizando para celular · %". Entregue em H.264 + AAC (MP4): o original é o que toca em aparelho sem HEVC (Android antigo, Firefox).
 
 ## Como postar o cartão
 

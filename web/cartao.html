@@ -123,10 +123,17 @@ button.sl{width:100%;text-align:left;align-items:baseline;border-radius:0}button
 /* modo vídeo: só o player e o botão de revisão */
 #rev{display:none;position:relative;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;padding:0;background:#000;color:#fff;text-align:left}
 #rev img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .3s}
-#rev:active img{transform:scale(1.02)}
 #rev .grad{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.75))}
-#rev .cta{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;padding:12px 20px;border-radius:999px;background:rgba(255,255,255,.94);color:#111;font-weight:700;font-size:16px;white-space:nowrap;box-shadow:0 6px 24px rgba(0,0,0,.35)}
-#rev .cta i{width:0;height:0;border-left:11px solid #111;border-top:7px solid transparent;border-bottom:7px solid transparent;font-style:normal}
+#rev .ctas{position:absolute;left:0;right:0;top:44%;transform:translateY(-50%);display:flex;justify-content:center;gap:10px;padding:0 10px}
+#rev .cta{display:flex;align-items:center;gap:8px;padding:11px 16px;border-radius:999px;background:rgba(255,255,255,.94);color:#111;font-weight:700;font-size:15px;white-space:nowrap;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+#rev .cta:active{transform:scale(.97)}#rev .cta.sec{background:rgba(20,20,20,.72);color:#fff;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#rev .cta i{width:0;height:0;border-left:10px solid currentColor;border-top:6px solid transparent;border-bottom:6px solid transparent;font-style:normal}
+#rev .cta b{font-size:15px;line-height:1}#rev .cta[hidden]{display:none}
+@media (max-width:340px){#rev .cta{padding:10px 12px;font-size:14px}}
+/* assistir: o arquivo inteiro no player do aparelho (no iPhone abre o player nativo em tela cheia) */
+#ver{display:none;position:fixed;inset:0;z-index:60;background:#000}#ver.open{display:block}
+#ver video{width:100%;height:100%;object-fit:contain;background:#000}
+#verX{position:absolute;top:8px;left:8px;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:17px}
 #rev .info{position:absolute;left:14px;right:14px;bottom:10px;display:flex;flex-direction:column}
 #rev .info b{font-size:16px}#rev .info small{font-size:12px;opacity:.85}
 #fechar{display:inline-flex;width:40px;padding:0;font-size:18px}
@@ -188,7 +195,8 @@ body.pagina #fechar{display:none}
 </style>
 </head>
 <body>
-<button id="rev"><img alt=""><span class="grad"></span><span class="cta"><i></i>Fazer revisão</span><span class="info"><b id="revT"></b><small id="revInfo"></small></span></button>
+<div id="rev"><img alt=""><span class="grad"></span><span class="ctas"><button class="cta" id="assistir" hidden><i></i>Assistir vídeo</button><button class="cta sec" id="revisar"><b>✎</b>Revisar vídeo</button></span><span class="info"><b id="revT"></b><small id="revInfo"></small><small id="leveP" hidden></small></span></div>
+<div id="ver"><video id="vo" controls preload="none"></video><button id="verX" aria-label="Fechar o vídeo">✕</button></div>
 <header>
   <button class="btn" id="fechar" aria-label="Fechar a revisão">✕</button>
   <div class="ttl"><b id="tit"></b><small><span id="pill" class="pill"></span><span id="ag"></span> · <span id="dur">—</span></small></div>
@@ -321,6 +329,10 @@ function aplicar(e) {
   Object.assign(S, {titulo: e.titulo, agente: e.agente, publico: e.publico, nome: e.nome, link: e.link, status: e.status, aprovada_em: e.aprovada_em, versoes: e.versoes, list: e.apontamentos});
   $('#nomeS').classList.toggle('open', !!S.publico && !S.nome);
   if (antes && last() !== antes) $('#rev img').src = vb(last()) + 'capa.jpg';
+  const lv = S.versoes[S.versoes.length - 1] || {};
+  $('#assistir').hidden = !lv.original && lv.leve !== 'pronto';
+  $('#leveP').hidden = typeof lv.leve !== 'number';
+  $('#leveP').textContent = `Otimizando para celular · ${lv.leve}%`;
   if (!S.view || (last() > antes && S.view === antes)) mostrar(last()); // a versão nova chegou: vai para ela
   else render();
 }
@@ -710,7 +722,21 @@ document.addEventListener('gesturestart', e => e.preventDefault());
 document.body.classList.add('compacto');
 $('#rev img').src = BASE + 'capa.jpg';
 const abrir = () => { v.start(); document.body.classList.remove('compacto'); render(); carregar(); document.body.scrollIntoView({block: 'start'}) };
-$('#rev').onclick = abrir;
+$('#revisar').onclick = abrir;
+// Assistir: o navegador pede o vídeo aos pedaços e começa a tocar com o primeiro; sem playsinline, o iPhone abre o player dele.
+const vo = $('#vo'), fecharVer = () => { vo.pause(); $('#ver').classList.remove('open') };
+$('#assistir').onclick = () => {
+  // a leve (HEVC) toca liso até em 4G fraco; aparelho que não toca HEVC (Android antigo, Firefox) fica com o original (H.264)
+  const hevc = !!vo.canPlayType('video/mp4; codecs="hvc1.1.6.L120.90"');
+  const src = vb(last()) + (hevc && S.versoes[S.versoes.length - 1].leve === 'pronto' ? 'leve.mp4' : 'original.mp4');
+  if (!vo.src.endsWith(src)) vo.src = src;
+  $('#ver').classList.add('open');
+  vo.play().catch(() => {});
+  if (matchMedia('(pointer:fine)').matches && vo.requestFullscreen) vo.requestFullscreen().catch(() => {});
+};
+vo.addEventListener('webkitendfullscreen', fecharVer); // iPhone: saiu do player
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && vo.paused) fecharVer() });
+$('#verX').onclick = fecharVer;
 // Na conversa o cartão nasce baixo (80-240 px). Aberto em tela cheia (iPhone), no painel lateral ou em tela cheia (Mac): vai direto para a revisão.
 if (window.REVISAO.pagina) document.body.classList.add('pagina');
 if (window.REVISAO.pagina || innerHeight >= 600) abrir(); else carregar();
@@ -719,6 +745,8 @@ $('#nomeF').onsubmit = e => { e.preventDefault(); const b = $('#nomeOk'); b.disa
 $('#fechar').onclick = () => { closeSheets(); v.pause(); if (cheia()) telaCheia(false); sel = null; document.body.classList.add('compacto'); render() };
 // o que o videomaker fizer aparece sozinho (nova versão, corrigidos)
 setInterval(() => { if (!document.hidden && !document.body.classList.contains('compacto') && !document.querySelector('.scrim.open') && !marcando()) carregar() }, 30000);
+// na capa, enquanto a versão leve é feita, o progresso anda sozinho
+setInterval(() => { if (!document.hidden && document.body.classList.contains('compacto') && !$('#leveP').hidden) carregar() }, 5000);
 render();
 </script>
 </body>

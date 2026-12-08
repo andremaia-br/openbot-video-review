@@ -17,7 +17,7 @@ AUTOMACAO = os.environ.get('REVISAO_AUTOMACAO', os.path.expanduser('~/.config/Op
 ABERTOS = ('rascunho', 'reaberto')  # o que o "Enviar" leva
 CATEGORIAS = {'corte': 'Corte/ritmo', 'texto': 'Texto/legenda', 'motion': 'Motion/animação', 'som': 'Som/música',
               'cor': 'Cor/imagem', 'broll': 'B-roll/imagens de apoio', 'outro': 'Outro'}
-TIPOS = {'.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.m4a': 'audio/mp4'}
+TIPOS = {'.js': 'text/javascript; charset=utf-8', '.mp4': 'video/mp4', '.json': 'application/json', '.jpg': 'image/jpeg', '.m4a': 'audio/mp4'}
 ID = re.compile(r'[a-z0-9][a-z0-9-]{0,60}')
 CHAVE = re.compile(r'[A-Za-z0-9_-]{20,64}')
 ANEXO_MAX, ANEXOS_MAX = 1 << 30, 20  # por arquivo, por apontamento
@@ -142,8 +142,79 @@ def ffmpeg(*args, timeout=3600):
         raise Erro(f'ffmpeg falhou: {out.stderr.strip()[:500]}')
 
 
+def assistivel(video, dst):
+    """O vídeo inteiro para o "Assistir": o próprio arquivo, só reempacotado com o índice no começo (toca enquanto baixa).
+    Se o iPhone não tocar o formato (ProRes, H.264 10 bits...), vira H.264 em qualidade alta."""
+    ss = sonda(video, '-show_entries', 'stream=codec_type,codec_name,pix_fmt')
+    vs = next(s for s in ss if s['codec_type'] == 'video')
+    au = [s['codec_name'] for s in ss if s['codec_type'] == 'audio'][:1]
+    copia = (vs['codec_name'] == 'hevc' or vs['codec_name'] == 'h264' and vs.get('pix_fmt') in ('yuv420p', 'yuvj420p')) and au in ([], ['aac'])
+    cod = (['-c', 'copy'] + (['-tag:v', 'hvc1'] if vs['codec_name'] == 'hevc' else []) if copia else
+           ['-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k'])
+    ffmpeg('-i', video, '-map', '0:v:0', '-map', '0:a:0?', *cod, '-movflags', '+faststart', dst)
+
+
+def leve(vdir, m):
+    """Versão leve para celular (HEVC, até 1080p, ~2 Mbps), feita em segundo plano, uma por vez e com prioridade baixa.
+    leve.pct guarda "porcentagem pid" enquanto converte; quando termina, vira leve.mp4."""
+    orig, pct = os.path.join(vdir, 'original.mp4'), os.path.join(vdir, 'leve.pct')
+    dur = m['frames'] / m['fps']
+    if os.path.isfile(os.path.join(vdir, 'leve.mp4')) or os.path.getsize(orig) * 8 / dur < 3.5e6:
+        return  # já é leve: o original toca liso
+    def marca(n):
+        with open(pct + '.tmp', 'w') as f:
+            f.write(f'{n} {os.getpid()}')
+        os.replace(pct + '.tmp', pct)
+    marca(0)
+    os.nice(15)
+    tmp = os.path.join(vdir, 'leve.tmp.mp4')
+    try:
+        with open(os.path.join(DADOS, '.leve.trava'), 'a') as t:
+            fcntl.flock(t, fcntl.LOCK_EX)
+            pr = subprocess.Popen(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-progress', 'pipe:1', '-i', orig, '-map', '0:v:0', '-map', '0:a:0?',
+                                   '-vf', "scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2",
+                                   '-c:v', 'libx265', '-preset', 'fast', '-crf', '26', '-pix_fmt', 'yuv420p', '-tag:v', 'hvc1',
+                                   '-x265-params', 'log-level=error', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', tmp],
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            ult = 0
+            for linha in pr.stdout:
+                if linha.startswith('out_time_us=') and linha[12:].strip().isdigit():
+                    n = min(99, int(int(linha[12:]) / 1e6 / dur * 100))
+                    if n > ult:
+                        ult = n
+                        marca(n)
+            if pr.wait():
+                raise Erro(f'ffmpeg falhou: {pr.stderr.read().strip()[:500]}')
+            os.replace(tmp, os.path.join(vdir, 'leve.mp4'))
+    finally:
+        for f in (tmp, pct):
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(f)
+
+
+def fazer_leve(rid, n):
+    """Dispara a versão leve num processo à parte: o comando volta na hora e o cartão mostra o progresso."""
+    subprocess.Popen([sys.executable, '-I', os.path.realpath(__file__), 'leve', rid, str(n)], start_new_session=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=open(pasta(rid, f'v{n}', 'leve.log'), 'w'))
+
+
+def assistir(rid, n):
+    """O que o "Assistir" tem desta versão: original (pronto na hora) e leve ('pronto', a porcentagem ou None)."""
+    vdir = pasta(rid, f'v{n}')
+    if os.path.isfile(os.path.join(vdir, 'leve.mp4')):
+        lv = 'pronto'
+    else:
+        try:
+            pct, pid = open(os.path.join(vdir, 'leve.pct')).read().split()
+            os.kill(int(pid), 0)
+            lv = int(pct)
+        except (OSError, ValueError):
+            lv = None
+    return {'original': os.path.isfile(os.path.join(vdir, 'original.mp4')), 'leve': lv}
+
+
 def preparar(video, vdir):
-    """Cópia leve do vídeo (lado maior até 1280, quadro-chave a cada 1 s), áudio à parte, capa e meta.json."""
+    """Cópia leve do vídeo (lado maior até 1280, quadro-chave a cada 1 s), áudio à parte, capa, meta.json e o original para assistir."""
     if not os.path.isfile(video):
         raise Erro(f'Arquivo não encontrado: {video}')
     ss = sonda(video, '-show_entries', 'stream=codec_type,avg_frame_rate,r_frame_rate')
@@ -175,6 +246,7 @@ def preparar(video, vdir):
         for d in ('q', 'quadro'):
             os.makedirs(os.path.join(vdir, d))
         folhas(vdir, m)
+        assistivel(video, os.path.join(vdir, 'original.mp4'))
         return m
     except BaseException:
         shutil.rmtree(vdir, ignore_errors=True)
@@ -537,7 +609,8 @@ ACOES = {'salvar': a_salvar, 'apagar': a_apagar, 'enviar': a_enviar, 'aprovar': 
 def estado(r, eu=None):
     campos = ('id', 'v', 't', 't2', 'cat', 'texto', 'autor', 'strokes', 'status', 'nota', 'reaberto', 'atualizado', 'geral', 'anexos')
     out = {'titulo': r['titulo'], 'agente': r['agente_nome'], 'status': r['status'], 'publico': eu is not None,
-           'aprovada_em': r.get('aprovada_em'), 'versoes': [{'n': v['n'], 'meta': v['meta'], 'nota': v.get('nota')} for v in r['versoes']],
+           'aprovada_em': r.get('aprovada_em'), 'versoes': [{'n': v['n'], 'meta': v['meta'], 'nota': v.get('nota'), **assistir(r['id'], v['n'])}
+                                                      for v in r['versoes']],
            'apontamentos': [{**{k: c.get(k) for k in campos}, 'meu': meu(c, eu)} for c in r['apontamentos'] if ve(c, eu)]}
     if eu is None:
         out.update(revisor=r['revisor'], link=f"{URL}{r['publica']}/" if r.get('publica') else None)
@@ -648,7 +721,7 @@ class H(BaseHTTPRequestHandler):
             return self.json(200, estado(r, eu))
         if p == 'capa.jpg':
             return self.arquivo(pasta(rid, f'v{ultima(r)}', 'capa.jpg'), 'no-cache')
-        m = re.fullmatch(r'v(\d+)/(meta\.json|audio\.m4a|capa\.jpg|q/(\d{4})\.jpg|quadro/(\d+)\.jpg)', p)
+        m = re.fullmatch(r'v(\d+)/(meta\.json|audio\.m4a|original\.mp4|leve\.mp4|capa\.jpg|q/(\d{4})\.jpg|quadro/(\d+)\.jpg)', p)
         if m and any(v['n'] == int(m.group(1)) for v in r['versoes']):
             n = int(m.group(1))
             vdir, mt = pasta(rid, f'v{n}'), meta(r, n)
@@ -821,6 +894,7 @@ def cmd_nova(a):
          'versoes': [{'n': 1, 'em': agora(), 'origem': os.path.abspath(a.video), 'nota': a.nota, 'meta': m}],
          'apontamentos': [], 'envios': []}
     gravar(rid, r)
+    fazer_leve(rid, 1)
     print(f'Revisão criada: {rid}. Poste este HTML com o openbot.html_render:\n', file=sys.stderr)
     print(cartao(r))
 
@@ -836,6 +910,7 @@ def cmd_versao(a):
         os.rename(tmp, pasta(a.id, f'v{n}'))
         r['versoes'].append({'n': n, 'em': agora(), 'origem': os.path.abspath(a.video), 'nota': a.nota, 'meta': m})
         gravar(a.id, r)
+    fazer_leve(a.id, n)
     falta = [c['id'] for c in r['apontamentos'] if c['status'] == 'enviado']
     print(f"v{n} pronta na revisão {a.id}." + (f" Marque o que corrigiu: revisao corrigido {a.id} AP \"o que mudou\" (abertos: {', '.join(falta)})." if falta else '') +
           ' Depois poste este HTML com o openbot.html_render:\n', file=sys.stderr)
@@ -902,6 +977,16 @@ def cmd_lista(a):
             print(f"{rid}\t{r['status']}\tv{ultima(r)}\t{r['agente_nome']}\t{r['titulo']}\t" + ', '.join(f'{v} {k}' for k, v in n.items()))
 
 
+def cmd_leve(a):
+    r = revisao(a.id)
+    vdir = pasta(a.id, f'v{a.n}')
+    if not os.path.isfile(os.path.join(vdir, 'original.mp4')):
+        if not a.de:
+            raise Erro(f'v{a.n} não tem original.mp4: passe --de VIDEO (o mesmo arquivo da versão).')
+        assistivel(a.de, os.path.join(vdir, 'original.mp4'))
+    leve(vdir, meta(r, a.n))
+
+
 def cmd_servir(a):
     os.makedirs(DADOS, exist_ok=True)
     ThreadingHTTPServer((a.host, a.porta), H).serve_forever()
@@ -953,6 +1038,11 @@ def main():
     x = s.add_parser('lista', help='lista as revisões')
     x.add_argument('--agente')
     x.set_defaults(f=cmd_lista)
+    x = s.add_parser('leve', help='prepara o vídeo do "Assistir" (o nova e o versao já fazem isso sozinhos)')
+    x.add_argument('id')
+    x.add_argument('n', type=int)
+    x.add_argument('--de', help='o arquivo da versão, se ela é anterior ao "Assistir"')
+    x.set_defaults(f=cmd_leve)
     x = s.add_parser('servir', help='roda o servidor do cartão')
     x.add_argument('host')
     x.add_argument('porta', type=int)

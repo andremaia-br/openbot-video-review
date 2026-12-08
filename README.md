@@ -26,6 +26,7 @@ This tool fixes all three. The agent posts one small card. A tap opens a review 
 
 | | |
 |---|---|
+| **Watch or review** | The card's cover has two buttons. **Assistir vídeo** plays the whole file in the device's own player (the native one on iPhone), streaming as it downloads. **Revisar vídeo** opens the review player. |
 | **Review frame by frame** | Play, pause, step one frame (`‹ 1q`, `1q ›`), jump 2 s, change speed. The timecode is `minutes:seconds:frame`. |
 | **Draw on the frame** | Freehand, arrow, rectangle and circle, in red, yellow or white, with undo. You draw right on the video. |
 | **Comment** | Each note keeps the exact frame, your text and your drawing. Markers on the timeline take you back to it. |
@@ -110,6 +111,12 @@ sequenceDiagram
 - **Downloads:** the card fetches only the sheet where you are and, while playing, up to 2 sheets ahead, nearest first. Scrubbing fetches nothing until you stop, and the sheets you passed are cancelled.
 - **Sound:** the audio is a separate AAC file. The picture waits for the sound to start and then follows its clock, so they stay in sync.
 - **Pause:** a paused frame is replaced by the exact frame in full resolution (1280×720).
+
+**Assistir vídeo** is a plain `<video>`, on purpose: on iPhone it opens the native player.
+
+- **Original:** `nova` and `versao` keep the agent's file as it is, only remuxed with the index at the start (1-2 s), so it plays while it downloads. A format the iPhone cannot play (ProRes, 10-bit H.264) becomes H.264.
+- **Light version:** above 3.5 Mbps, a background job makes an HEVC copy (up to 1080p, about 2-3 Mbps, a third of a typical file), one at a time and at low priority. The cover shows **Otimizando para celular · %**. A 90 s 1080p video took about 2 minutes on a 4-core server.
+- **Choice:** the card asks the browser whether it plays HEVC. If it does and the light version is ready, it plays that; otherwise, the original. Deliver H.264 + AAC so the original plays everywhere.
 - **Size:** playing a 1-minute 720p video downloads about 12 MB of sheets and 1 MB of audio. Only what you watch is downloaded.
 - **The card in the chat is 400 bytes.** It loads the screen from the server. Before you tap it, it downloads only the cover image.
 - **Card size:** in the chat, the card shows the cover. When it opens at 600 px or taller (fullscreen on a phone, the side panel or fullscreen on desktop), it goes straight to the review.
@@ -120,7 +127,7 @@ sequenceDiagram
 
 - OpenBot with **Local scripts** automation turned on for the video agent. The server reads the automation URL and header from `~/.config/OpenBot/automation/` of the OpenBot user.
 - Python 3 (standard library only; tested on 3.12).
-- `ffmpeg` and `ffprobe`.
+- `ffmpeg` and `ffprobe`, with `libx264` and `libx265`.
 - An HTTPS address that reaches the server, for example a Caddy reverse proxy. The card runs in the chat and loads the screen from there.
 
 ## Install
@@ -170,6 +177,7 @@ Set the same values for the server and for the agents that run the `revisao` com
 | `revisao nova VIDEO --titulo T --agente ID --nome N --rotina ID --onde WHERE` | Creates a review and prints the card |
 | `revisao cartao ID` | Prints the card again |
 | `revisao link ID [--novo] [--desligar]` | Prints the public link for outsiders (creates it if needed). `--novo` replaces it; `--desligar` turns it off |
+| `revisao leve ID N --de VIDEO` | Prepares the **Assistir** video for a version made before this feature (`nova` and `versao` do it by themselves) |
 | `revisao ler ID [--json]` | Lists the notes sent: time, text, drawing, image and attached files |
 | `revisao versao ID VIDEO [--nota TEXT]` | Uploads the next version (v2, v3…) |
 | `revisao corrigido ID NOTE "what changed" [--tempo SEC]` | Marks a note as fixed |

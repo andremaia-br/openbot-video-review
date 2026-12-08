@@ -120,7 +120,7 @@ sequenceDiagram
 - **Por que não WebM:** o original em H.264 já toca em qualquer aparelho, e o player nativo do iPhone não abre WebM. No mesmo servidor de 4 núcleos, um trecho de 20 s em 1080p levou 42 s em VP9 e 30 s em AV1 (SVT-AV1), contra 22 s em HEVC, para um tamanho parecido com o do HEVC (AV1 32%, VP9 43%, HEVC 33% do original). Se quem assiste usa mais Android ou navegador de computador, dá para trocar a versão leve por AV1 ou VP9: mude o codificador em `leve()` no `revisao.py` (`libsvtav1` ou `libvpx-vp9`, `.webm`, áudio Opus) e o tipo que o cartão confere com `canPlayType` no `web/cartao.html` (por exemplo `video/webm; codecs="av01.0.08M.08"`). A volta para o original continua igual.
 - **Tamanho:** tocar um vídeo de 1 minuto em 720p baixa uns 12 MB de folhas e 1 MB de áudio. Só é baixado o que alguém assiste.
 - **O cartão na conversa tem 400 bytes.** Ele carrega a tela do servidor. Antes do toque, baixa só a imagem da capa.
-- **Tamanho do cartão:** na conversa, ele mostra a capa. Quando abre com 600 px de altura ou mais (tela cheia no celular, painel lateral ou tela cheia no computador), vai direto para a revisão.
+- **Tamanho do cartão:** o cartão sempre começa pela capa, em qualquer tamanho; só o botão **Revisar vídeo** abre a revisão. (O app do OpenBot pode abrir o cartão já alto, então a altura não serve para decidir.)
 
 **Como o agente é acordado.** O **Enviar** chama a API local de automação do OpenBot (`/v1/agents/<agente>/routines/<rotina>/run`) com uma mensagem curta. A rotina pausada do agente roda, lê os apontamentos e faz o trabalho.
 

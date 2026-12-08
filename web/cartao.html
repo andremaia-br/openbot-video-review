@@ -735,7 +735,7 @@ $('#assistir').onclick = () => {
 $('#verX').onclick = fecharVer;
 // Na conversa o cartão nasce baixo (80-240 px). Aberto em tela cheia (iPhone), no painel lateral ou em tela cheia (Mac): vai direto para a revisão.
 if (window.REVISAO.pagina) document.body.classList.add('pagina');
-if (window.REVISAO.pagina || innerHeight >= 600) abrir(); else carregar();
+if (window.REVISAO.pagina) abrir(); else carregar();
 $('#nomeF').onsubmit = e => { e.preventDefault(); const b = $('#nomeOk'); b.disabled = true; $('#nomeE').hidden = true;
   api('nome', {nome: $('#nomeT').value}).catch(x => { $('#nomeE').textContent = x.message; $('#nomeE').hidden = false }).finally(() => b.disabled = false) };
 $('#fechar').onclick = () => { closeSheets(); v.pause(); if (cheia()) telaCheia(false); sel = null; document.body.classList.add('compacto'); render() };

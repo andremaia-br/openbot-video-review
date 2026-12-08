@@ -120,7 +120,7 @@ sequenceDiagram
 - **Why not WebM:** the H.264 original already plays on every device, and the iPhone's native player does not open WebM. On the same 4-core server, a 20 s 1080p clip took 42 s in VP9 and 30 s in AV1 (SVT-AV1), against 22 s in HEVC, for about the same size as HEVC (AV1 32%, VP9 43%, HEVC 33% of the original). If your viewers are mostly on Android or desktop browsers, you can swap the light version for AV1 or VP9: change the encoder in `leve()` in `revisao.py` (`libsvtav1` or `libvpx-vp9`, `.webm`, Opus audio) and the type that the card checks with `canPlayType` in `web/cartao.html` (for example `video/webm; codecs="av01.0.08M.08"`). The fallback to the original stays the same.
 - **Size:** playing a 1-minute 720p video downloads about 12 MB of sheets and 1 MB of audio. Only what you watch is downloaded.
 - **The card in the chat is 400 bytes.** It loads the screen from the server. Before you tap it, it downloads only the cover image.
-- **Card size:** in the chat, the card shows the cover. When it opens at 600 px or taller (fullscreen on a phone, the side panel or fullscreen on desktop), it goes straight to the review.
+- **Card size:** the card always starts on the cover, at any size; only **Revisar vídeo** opens the review. (The OpenBot app can open the card already tall, so height is not a good signal.)
 
 **Waking the agent.** **Send** calls OpenBot's local automation API (`/v1/agents/<agent>/routines/<routine>/run`) with a short message. The agent's paused routine runs, reads the notes and does the work.
 

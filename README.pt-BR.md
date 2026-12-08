@@ -37,7 +37,7 @@ Esta ferramenta resolve os três. O agente posta um cartão pequeno. Um toque ab
 | **Pular para qualquer ponto** | Ao arrastar a linha do tempo, nada é baixado até o dedo parar; aí carrega só aquele ponto. Um aviso **Carregando…** aparece no meio do vídeo se o pulo ou o play demorar mais que um instante. |
 | **Enviar com um toque** | O **Enviar** mostra um resumo e envia sozinho em 10 s. **Revisar** cancela, **Enviar agora** não espera, e tocar numa linha abre aquele apontamento para editar. Só vão os apontamentos novos e os reabertos, nunca o mesmo duas vezes. |
 | **Acompanhar as versões** | Quando o agente manda a v2, ela aparece sozinha no cartão. Cada item corrigido vem com a resposta do agente, e você **aprova** ou **reabre** com o motivo. |
-| **Assistir ou revisar** | A capa do cartão tem dois botões. **Assistir vídeo** toca o arquivo inteiro no player do aparelho (o nativo, no iPhone), começando enquanto baixa. **Revisar vídeo** abre o player da revisão. |
+| **Assistir ou revisar** | A capa do cartão tem dois botões. **Assistir vídeo** toca o arquivo inteiro na própria capa, com os controles do aparelho, começando enquanto baixa. **Revisar vídeo** abre o player da revisão. |
 | **Link para quem é de fora** | **Link externo**, ao lado da lista, cria um link público para quem não usa o OpenBot: um cliente, um professor, um colega. A pessoa escreve o nome e usa o mesmo player para comentar, desenhar, anexar arquivos e enviar. O **Enviar** dispara a mesma rotina do agente, e o aviso diz que veio de fora. Ela vê só os apontamentos dela e as respostas do agente, nunca os seus, e não aprova o vídeo inteiro. O link só existe depois que você toca no botão; **Desligar o link** corta o acesso. |
 | **Aprovar o vídeo** | Quando não sobra nada em aberto, **Aprovar o vídeo** avisa o agente e limpa o cache. |
 | **Aprender com cada revisão** | Cada aviso pede ao agente que guarde na skill ou na memória o que dos apontamentos vale para os próximos vídeos e, na aprovação, o que funcionou. |
@@ -112,7 +112,7 @@ sequenceDiagram
 - **Som:** o áudio é um arquivo AAC separado. A imagem espera o som começar e depois segue o relógio dele, para os dois ficarem sincronizados.
 - **Pausa:** o quadro pausado é trocado pelo quadro exato em alta resolução (1280×720).
 
-**Assistir vídeo** é uma tag `<video>` simples, de propósito: no iPhone ela abre o player nativo.
+**Assistir vídeo** é uma tag `<video>` simples com `playsinline`, de propósito: toca na própria capa do cartão, com os controles do aparelho (a tela cheia fica no botão deles), e o ✕ volta para a capa.
 
 - **Original:** `nova` e `versao` guardam o arquivo do agente como está, só reempacotado com o índice no começo (1 a 2 s), para tocar enquanto baixa. Formato que o iPhone não toca (ProRes, H.264 de 10 bits) vira H.264.
 - **Versão leve:** acima de 3,5 Mbps, um trabalho em segundo plano faz uma cópia em HEVC (até 1080p, uns 2 a 3 Mbps, um terço de um arquivo comum), uma por vez e com prioridade baixa. A capa mostra **Otimizando para celular · %**. Um vídeo de 90 s em 1080p levou uns 2 minutos num servidor de 4 núcleos.

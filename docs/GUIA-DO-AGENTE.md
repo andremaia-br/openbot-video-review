@@ -28,7 +28,7 @@ Passe o ID da rotina em `--rotina` ao criar cada revisão, ou depois com `revisa
 
 ## Assistir vídeo
 
-O cartão tem dois botões: "Assistir vídeo" (o arquivo inteiro, no player do aparelho, tocando enquanto baixa) e "Revisar vídeo". `nova` e `versao` guardam o seu arquivo como está (só reempacotado) e, se ele passar de 3,5 Mbps, fazem em segundo plano uma versão leve em HEVC; o cartão mostra "Otimizando para celular · %". Entregue em H.264 + AAC (MP4): o original é o que toca em aparelho sem HEVC (Android antigo, Firefox).
+O cartão tem dois botões: "Assistir vídeo" (o arquivo inteiro, na própria capa, com os controles do aparelho, tocando enquanto baixa) e "Revisar vídeo". `nova` e `versao` guardam o seu arquivo como está (só reempacotado) e, se ele passar de 3,5 Mbps, fazem em segundo plano uma versão leve em HEVC; o cartão mostra "Otimizando para celular · %". Entregue em H.264 + AAC (MP4): o original é o que toca em aparelho sem HEVC (Android antigo, Firefox).
 
 ## Como postar o cartão
 

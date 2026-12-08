@@ -26,7 +26,7 @@ This tool fixes all three. The agent posts one small card. A tap opens a review 
 
 | | |
 |---|---|
-| **Watch or review** | The card's cover has two buttons. **Assistir vídeo** plays the whole file in the device's own player (the native one on iPhone), streaming as it downloads. **Revisar vídeo** opens the review player. |
+| **Watch or review** | The card's cover has two buttons. **Assistir vídeo** plays the whole file right on the cover, with the device's own controls, streaming as it downloads. **Revisar vídeo** opens the review player. |
 | **Review frame by frame** | Play, pause, step one frame (`‹ 1q`, `1q ›`), jump 2 s, change speed. The timecode is `minutes:seconds:frame`. |
 | **Draw on the frame** | Freehand, arrow, rectangle and circle, in red, yellow or white, with undo. You draw right on the video. |
 | **Comment** | Each note keeps the exact frame, your text and your drawing. Markers on the timeline take you back to it. |
@@ -112,7 +112,7 @@ sequenceDiagram
 - **Sound:** the audio is a separate AAC file. The picture waits for the sound to start and then follows its clock, so they stay in sync.
 - **Pause:** a paused frame is replaced by the exact frame in full resolution (1280×720).
 
-**Assistir vídeo** is a plain `<video>`, on purpose: on iPhone it opens the native player.
+**Assistir vídeo** is a plain `<video>` with `playsinline`, on purpose: it plays right on the card cover, with the device's own controls (full screen is their button), and ✕ goes back to the cover.
 
 - **Original:** `nova` and `versao` keep the agent's file as it is, only remuxed with the index at the start (1-2 s), so it plays while it downloads. A format the iPhone cannot play (ProRes, 10-bit H.264) becomes H.264.
 - **Light version:** above 3.5 Mbps, a background job makes an HEVC copy (up to 1080p, about 2-3 Mbps, a third of a typical file), one at a time and at low priority. The cover shows **Otimizando para celular · %**. A 90 s 1080p video took about 2 minutes on a 4-core server.

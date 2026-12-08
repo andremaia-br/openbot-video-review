@@ -323,14 +323,17 @@ function subir(id, f, progresso) { // o arquivo vai cru, com barra de progresso 
   });
 }
 const carregar = () => fetch(API + 'estado', {cache: 'no-store'}).then(r => r.json()).then(aplicar).catch(() => toast('Sem conexão com o servidor da revisão'));
+// O app do celular mostra o cartão como imagem e abre outra tela ao toque (nightly-labs/openbot#13782);
+// lá o Assistir não toca na conversa. O app do computador tem window.openbotPage; o link público é página própria.
+const podeAssistir = !!window.openbotPage || !!window.REVISAO.pagina;
 function aplicar(e) {
   const antes = last();
   Object.assign(S, {titulo: e.titulo, agente: e.agente, publico: e.publico, nome: e.nome, link: e.link, status: e.status, aprovada_em: e.aprovada_em, versoes: e.versoes, list: e.apontamentos});
   $('#nomeS').classList.toggle('open', !!S.publico && !S.nome);
   if (antes && last() !== antes) $('#rev img').src = vb(last()) + 'capa.jpg';
   const lv = S.versoes[S.versoes.length - 1] || {};
-  $('#assistir').hidden = !lv.original && lv.leve !== 'pronto';
-  $('#leveP').hidden = typeof lv.leve !== 'number';
+  $('#assistir').hidden = !podeAssistir || (!lv.original && lv.leve !== 'pronto');
+  $('#leveP').hidden = !podeAssistir || typeof lv.leve !== 'number';
   $('#leveP').textContent = `Otimizando para celular · ${lv.leve}%`;
   if (!S.view || (last() > antes && S.view === antes)) mostrar(last()); // a versão nova chegou: vai para ela
   else render();
